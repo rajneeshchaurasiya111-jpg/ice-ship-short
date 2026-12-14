@@ -1,0 +1,277 @@
+name: Render Full 1080p Parallel Short (20 Shards) + Mux + Gate 4 QC
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'cost_test (10 frames @ 0.5x) or full (1921 frames @ 1080x1920)'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - cost_test
+          - full
+      audio_run_id:
+        description: 'GitHub Actions run ID containing ice-ship-audio-mix artifact'
+        required: true
+        default: '49263860594'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  cost-test:
+    if: github.event.inputs.mode == 'cost_test'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --legacy-peer-deps
+          npm run fetch-assets
+          mkdir -p public/fonts
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf
+      - name: Measure 10-frame render cost at 0.5x and 1.0x
+        shell: bash -eo pipefail {0}
+        run: |
+          npx remotion bundle shorts/ice_ship/index.ts --out-dir /tmp/bundle_ice --log=error
+          T0=$(date +%s)
+          npx remotion render /tmp/bundle_ice IceShip /tmp/test_half.mp4 \
+            --frames=0-9 --scale=0.5 --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+          T1=$(date +%s)
+          npx remotion render /tmp/bundle_ice IceShip /tmp/test_full.mp4 \
+            --frames=0-9 --scale=1.0 --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+          T2=$(date +%s)
+          echo "HALF (10f @ 540x960): $((T1 - T0))s"
+          echo "FULL (10f @ 1080x1920): $((T2 - T1))s"
+          echo "EST 1921f across 20 shards (single pass): ~$(((T2 - T1) * 10 / 60 + 2)) min/shard"
+
+  render-shard:
+    if: github.event.inputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install deps, ffmpeg, Poly Haven assets & Montserrat font
+        shell: bash -eo pipefail {0}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          npm install --legacy-peer-deps
+          npm run fetch-assets
+          mkdir -p public/fonts
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf
+      - name: Render shard ${{ matrix.shard }} (captioned + NoCaptions, 5-frame overlap trim)
+        shell: bash -eo pipefail {0}
+        run: |
+          SHARD=${{ matrix.shard }}
+          TOTAL=1921
+          CHUNK=96
+          START_CORE=$((SHARD * CHUNK))
+          if [ "$SHARD" -eq 19 ]; then
+            END=$((TOTAL - 1))
+          else
+            END=$(((SHARD + 1) * CHUNK - 1))
+          fi
+          if [ "$SHARD" -gt 0 ]; then
+            RSTART=$((START_CORE - 5))
+            DROP=5
+          else
+            RSTART=0
+            DROP=0
+          fi
+          EXPECTED=$((END - START_CORE + 1))
+          PAD=$(printf "%02d" "$SHARD")
+          echo "Shard $PAD: render [$RSTART..$END], drop=$DROP, keep=[$START_CORE..$END] ($EXPECTED frames)"
+
+          mkdir -p shard_out
+          npx remotion bundle shorts/ice_ship/index.ts --out-dir /tmp/bundle_ice --log=error
+
+          # 1. Captioned silent render
+          T0=$(date +%s)
+          npx remotion render /tmp/bundle_ice IceShip /tmp/raw_cap_${PAD}.mp4 \
+            --frames=${RSTART}-${END} --scale=1.0 --codec=h264 --crf=16 --pixel-format=yuv420p \
+            --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+          echo "Cap render done in $(( $(date +%s) - T0 ))s"
+
+          # 2. NoCaptions silent render (for flaw_scan.py)
+          T1=$(date +%s)
+          npx remotion render /tmp/bundle_ice IceShipNoCaptions /tmp/raw_nocap_${PAD}.mp4 \
+            --frames=${RSTART}-${END} --scale=1.0 --codec=h264 --crf=16 --pixel-format=yuv420p \
+            --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+          echo "NoCap render done in $(( $(date +%s) - T1 ))s"
+
+          if [ "$DROP" -gt 0 ]; then
+            ffmpeg -y -v error -i /tmp/raw_cap_${PAD}.mp4 \
+              -vf "select=gte(n\,${DROP}),setpts=PTS-STARTPTS" -vsync cfr -r 30 \
+              -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -an shard_out/cap_${PAD}.mp4
+            ffmpeg -y -v error -i /tmp/raw_nocap_${PAD}.mp4 \
+              -vf "select=gte(n\,${DROP}),setpts=PTS-STARTPTS" -vsync cfr -r 30 \
+              -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -an shard_out/nocap_${PAD}.mp4
+          else
+            cp /tmp/raw_cap_${PAD}.mp4 shard_out/cap_${PAD}.mp4
+            cp /tmp/raw_nocap_${PAD}.mp4 shard_out/nocap_${PAD}.mp4
+          fi
+
+          GOT_CAP=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 shard_out/cap_${PAD}.mp4)
+          GOT_NOCAP=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 shard_out/nocap_${PAD}.mp4)
+          echo "Shard $PAD frames: cap=$GOT_CAP nocap=$GOT_NOCAP (expected=$EXPECTED)"
+          test "$GOT_CAP" -eq "$EXPECTED"
+          test "$GOT_NOCAP" -eq "$EXPECTED"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: render-shard-${{ matrix.shard }}
+          path: shard_out/
+          retention-days: 3
+
+  assemble-and-qc:
+    needs: render-shard
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg & Python CV packages
+        shell: bash -eo pipefail {0}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet numpy pillow opencv-python-headless
+      - name: Download all 20 shards + verified audio mix
+        shell: bash -eo pipefail {0}
+        run: |
+          mkdir -p dl_shards dl_audio final_out/qa_final/mp4_frames
+          for i in $(seq 0 19); do
+            gh run download "${{ github.run_id }}" -n "render-shard-${i}" -D dl_shards
+          done
+          gh run download "${{ github.event.inputs.audio_run_id }}" -n ice-ship-audio-mix -D dl_audio
+          ls -lh dl_shards/ dl_audio/
+      - name: Concat 20 shards + mux mix_en.wav + run full Gate 4 QC
+        shell: bash -eo pipefail {0}
+        run: |
+          > list_cap.txt
+          > list_nocap.txt
+          for i in $(seq -w 0 19); do
+            echo "file '$(pwd)/dl_shards/cap_${i}.mp4'" >> list_cap.txt
+            echo "file '$(pwd)/dl_shards/nocap_${i}.mp4'" >> list_nocap.txt
+          done
+
+          # Re-encode cleanly once at concat boundary so all GOPs/PTS/timebases are 100% uniform
+          ffmpeg -y -v error -f concat -safe 0 -i list_cap.txt \
+            -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 -an /tmp/ice_ship_cap_silent.mp4
+          ffmpeg -y -v error -f concat -safe 0 -i list_nocap.txt \
+            -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 -an /tmp/ice_ship_nocap.mp4
+
+          # Mux verified studio audio mix (-14.1 LUFS, LRA 2.1, TP -2.0 dBTP)
+          ffmpeg -y -v error -i /tmp/ice_ship_cap_silent.mp4 -i dl_audio/mix_en.wav \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart \
+            final_out/ice_ship_en_1080.mp4
+          cp dl_audio/CREDITS_SFX.md final_out/CREDITS_SFX.md || true
+
+          # 1. ffprobe
+          ffprobe -v error -show_format -show_streams final_out/ice_ship_en_1080.mp4 > final_out/qa_final/ffprobe.txt
+          NB=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 final_out/ice_ship_en_1080.mp4)
+          echo "FINAL FRAMES: $NB" | tee final_out/qa_final/summary.txt
+
+          # 2. freezedetect
+          ffmpeg -v info -i final_out/ice_ship_en_1080.mp4 -vf "freezedetect=n=0.001:d=0.2" -f null - 2>&1 | grep -E "freeze_start|freeze_end|freeze_duration" > final_out/qa_final/freezedetect.txt || echo "NO FREEZES DETECTED" > final_out/qa_final/freezedetect.txt
+
+          # 3. ebur128
+          ffmpeg -v info -i final_out/ice_ship_en_1080.mp4 -filter_complex "ebur128=peak=true" -f null - 2>&1 | tail -n 16 > final_out/qa_final/ebur128.txt
+
+          # 4. flaw_scan.py on NoCaptions MP4
+          set +e
+          python3 checkers/flaw_scan.py /tmp/ice_ship_nocap.mp4 final_out/qa_final/flaws --meta shorts/ice_ship/flaw_meta.json --sheets 16 > final_out/qa_final/flaw_scan.txt 2>&1
+          FLAW_RC=$?
+          set -e
+          echo "FLAW_SCAN_EXIT=$FLAW_RC" | tee -a final_out/qa_final/summary.txt
+
+          # 5. Extract full-res PNGs directly from encoded final MP4 + build contact sheet, exag strip & loop strip
+          python3 - <<'PY'
+          import os, subprocess
+          from PIL import Image, ImageDraw
+          import numpy as np
+
+          mp4 = "final_out/ice_ship_en_1080.mp4"
+          out_dir = "final_out/qa_final/mp4_frames"
+          spots = [
+              ("01_f0", 0), ("02_f38", 38), ("03_f160", 160), ("04_f230", 230),
+              ("05_f320", 320), ("06_f440", 440), ("07_f515", 515), ("08_f735", 735),
+              ("09_f820", 820), ("10_f890", 890), ("11_f940", 940), ("12_f1060", 1060),
+              ("13_f1265", 1265), ("14_f1360", 1360), ("15_f1580", 1580), ("16_f1745", 1745),
+              ("17_f1865", 1865), ("18_f1920", 1920),
+          ]
+          def grab(fr, dest):
+              subprocess.run([
+                  "ffmpeg", "-y", "-v", "error", "-i", mp4,
+                  "-vf", f"select=eq(n\\,{fr})", "-vframes", "1", dest
+              ], check=True)
+
+          tiles = []
+          for name, fr in spots:
+              p = os.path.join(out_dir, f"{name}.png")
+              grab(fr, p)
+              im = Image.open(p).convert("RGB").resize((270, 480), Image.LANCZOS)
+              dr = ImageDraw.Draw(im)
+              dr.rectangle([0, 0, 270, 24], fill=(15, 18, 28))
+              dr.text((6, 5), f"{name} (f={fr})", fill=(255, 240, 180))
+              tiles.append(im)
+
+          cols, rows = 6, 3
+          sheet = Image.new("RGB", (cols * 270, rows * 480), (15, 18, 28))
+          for i, im in enumerate(tiles):
+              sheet.paste(im, ((i % cols) * 270, (i // cols) * 480))
+          sheet.save("final_out/qa_final/mp4_contact_sheet.jpg", quality=92)
+
+          # Exaggeration strip (S14 frost burst f1235..1249 step 2 => 8 frames)
+          exag_frames = list(range(1235, 1251, 2))
+          exag_imgs = []
+          for fr in exag_frames:
+              tp = f"/tmp/ex_{fr}.png"; grab(fr, tp)
+              im = Image.open(tp).convert("RGB").resize((240, 427), Image.LANCZOS)
+              dr = ImageDraw.Draw(im); dr.rectangle([0, 0, 240, 22], fill=(0, 0, 0)); dr.text((6, 4), f"f{fr}", fill=(160, 245, 255))
+              exag_imgs.append(im)
+          exag_strip = Image.new("RGB", (len(exag_imgs) * 240, 427), (0, 0, 0))
+          for i, im in enumerate(exag_imgs): exag_strip.paste(im, (i * 240, 0))
+          exag_strip.save("final_out/qa_final/exaggeration_strip.jpg", quality=92)
+
+          # Loop strip (last 12 frames 1909..1920 + first 6 frames 0..5) + pixel diff
+          loop_frames = list(range(1909, 1921)) + list(range(0, 6))
+          loop_imgs = []
+          f0_arr = None
+          fend_arr = None
+          for fr in loop_frames:
+              tp = f"/tmp/lp_{fr}.png"; grab(fr, tp)
+              raw = Image.open(tp).convert("RGB")
+              if fr == 0: f0_arr = np.asarray(raw, dtype=np.float32)
+              if fr == 1920: fend_arr = np.asarray(raw, dtype=np.float32)
+              im = raw.resize((135, 240), Image.LANCZOS)
+              dr = ImageDraw.Draw(im); dr.rectangle([0, 0, 135, 20], fill=(0, 0, 0)); dr.text((4, 3), f"f{fr}", fill=(255, 220, 130))
+              loop_imgs.append(im)
+          loop_strip = Image.new("RGB", (len(loop_imgs) * 135, 240), (0, 0, 0))
+          for i, im in enumerate(loop_imgs): loop_strip.paste(im, (i * 135, 0))
+          loop_strip.save("final_out/qa_final/loop_strip.jpg", quality=92)
+          diff = float(np.mean(np.abs(fend_arr - f0_arr)))
+          with open("final_out/qa_final/summary.txt", "a") as fh:
+              fh.write(f"LOOP_MEAN_PIXEL_DIFF_f1920_vs_f0={diff:.2f}\n")
+          print(f"LOOP_MEAN_PIXEL_DIFF_f1920_vs_f0={diff:.2f}")
+          PY
+
+          cat final_out/qa_final/summary.txt
+          cat final_out/qa_final/ebur128.txt
+          cat final_out/qa_final/freezedetect.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-ice-ship-video
+          path: final_out/
+          retention-days: 7
