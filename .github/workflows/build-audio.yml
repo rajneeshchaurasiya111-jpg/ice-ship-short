@@ -1,0 +1,43 @@
+name: Build Studio Audio Mix (1.20x VO + Real BGM + SFX)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-audio.yml'
+      - 'scripts/build_ice_audio.py'
+
+jobs:
+  mix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg + Python audio libs
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet numpy scipy soundfile
+      - name: Clone audio-file repo (real Meta-open-sound + sfx-kit)
+        run: |
+          git clone --depth 1 https://github.com/rajneeshchaurasiya111-jpg/audio-file.git /tmp/audio-file
+      - name: Prep 1.20x voice_en.wav + build real guitar/piano BGM + mix SFX + two-pass loudnorm + alimiter(level=0)
+        run: |
+          mkdir -p audio_out
+          python3 audio/voice_prep.py audio_in/voice_en_raw.mp3 \
+            --out audio_out/voice_en.wav \
+            --lang en \
+            --speed 1.20 \
+            --cut 0.22 \
+            --hold 0.16 \
+            --hold-long 0.30 \
+            --fps 30.0 \
+            --no-words
+          python3 scripts/build_ice_audio.py
+          ls -lh audio_mix/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ice-ship-audio-mix
+          path: |
+            audio_mix/mix_en.wav
+            audio_mix/cues.json
+            audio_mix/CREDITS_SFX.md
+            audio_mix/bed_maritime.wav

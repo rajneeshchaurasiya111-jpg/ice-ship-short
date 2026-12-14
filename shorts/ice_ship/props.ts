@@ -3,7 +3,10 @@
 import * as THREE from "three";
 import { worldMat } from "../../kit/light";
 import { paintedWood, paintedMetal } from "../../kit/painted_wood";
-import { BARREL, barrelRadius, barrelLid, barrelLidRadius } from "./layout";
+const BARREL = { at: [2.35, -1.25] as [number, number], height: 0.9 };
+const barrelRadius = (y: number, H = BARREL.height) => { const u = Math.min(0.5, Math.max(-0.5, y / H - 0.5)), R = H * 0.34; return R * (1 - 0.56 * u * u); };
+const barrelLid = (H = BARREL.height) => H - 0.015;
+const barrelLidRadius = (H = BARREL.height) => barrelRadius(H, H) * 0.85;
 
 const MATS = new Map<string, THREE.MeshStandardMaterial>();
 /** cached flat world material (double-sided); shine 0 = matte, 1 = polished */
