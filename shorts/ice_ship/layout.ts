@@ -163,9 +163,9 @@ export function camLocal(F: number): CamLocal {
       ]);
     case "S15_q":
       return seg(f, [
-        // Crisp shock Dutch close-up on CAL_BOSS "O O" face!
-        { f: 1340, pos: [-0.85, 2.52, 3.85], target: [-1.15, 2.46, 1.35], fov: 79, roll: 2.0 },
-        { f: 1378, pos: [-1.05, 2.48, 3.05], target: [-1.15, 2.42, 1.35], fov: 75, roll: 0.8 },
+        // Crisp 3/4 reverse Dutch close-up on CAL_BOSS "O O" face (45° cut jump from S10_calcutta!).
+        { f: 1340, pos: [0.35, 2.30, 2.95], target: [-1.08, 2.26, 1.35], fov: 74, roll: 1.8 },
+        { f: 1378, pos: [0.10, 2.28, 2.45], target: [-1.08, 2.26, 1.35], fov: 70, roll: 0.6 },
       ]);
     case "S16_xray":
       return seg(f, [
