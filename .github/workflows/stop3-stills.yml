@@ -1,0 +1,120 @@
+name: Stop 3 Set Stills + Checks + CIELAB Audit
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/stop3-stills.yml'
+      - 'shorts/ice_ship/**'
+
+jobs:
+  stop3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Node deps & Chromium & Python imaging libs
+        run: |
+          npm install --legacy-peer-deps
+          npm run fetch-assets
+          mkdir -p public/fonts
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf || true
+          ls -lh public/fonts/
+          python3 -m pip install --quiet numpy scipy pillow opencv-python-headless
+      - name: Typecheck + pirate_ship check + ice_ship checks.ts
+        run: |
+          npm run typecheck
+          npm run check
+          npx esbuild shorts/ice_ship/checks.ts --bundle --platform=node --outfile=out/checks.cjs --log-level=error
+          node out/checks.cjs | tee out/checks_ice_ship.txt
+      - name: Bundle & render Stop 3 stills (540x960 + 1080x1920 hero stills)
+        run: |
+          mkdir -p qa/stills
+          npx remotion bundle shorts/ice_ship/index.ts --out-dir /tmp/bundle_ice --log=error
+          python3 - <<'PY'
+          import os, subprocess
+          from PIL import Image, ImageDraw
+          import numpy as np, cv2
+
+          stills = [
+              ("01_boston_f0", 0),
+              ("02_boston_macro", 38),
+              ("03_street_gazette", 180),
+              ("04_tropic_melt", 320),
+              ("05_prison_bars", 440),
+              ("06_hold_18in_gap", 735),
+              ("07_boston_stack", 820),
+              ("08_equator_tuscany", 940),
+              ("09_calcutta_hatch", 1125),
+              ("10_calcutta_reveal", 1265),
+              ("11_calcutta_shock", 1360),
+              ("12_xray_bubbles", 1580),
+              ("13_xray_wide", 1745),
+              ("14_calcutta_payoff", 1890),
+          ]
+          # Render 540x960 for contact sheet (fast!) + 1080x1920 for key hero stills!
+          heroes = {0, 440, 735, 940, 1265, 1580, 1890}
+          paths_540 = []
+          cielab_lines = []
+          for name, fr in stills:
+              out540 = f"qa/stills/{name}_540.png"
+              subprocess.run([
+                  "npx", "remotion", "still", "/tmp/bundle_ice", "IceShip", out540,
+                  f"--frame={fr}", "--scale=0.5", "--gl=swangle", "--timeout=180000", "--log=error"
+              ], check=True)
+              paths_540.append((name, fr, out540))
+              # CIELAB check (look_and_light.md §1-2)
+              bgr = cv2.imread(out540)
+              lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+              L = lab[:, :, 0] * (100.0 / 255.0)
+              a = lab[:, :, 1] - 128.0
+              b = lab[:, :, 2] - 128.0
+              C = np.sqrt(a*a + b*b)
+              L50, L90 = np.percentile(L, 50), np.percentile(L, 90)
+              C50, C90 = np.percentile(C, 50), np.percentile(C, 90)
+              blk = float((L < 5.0).mean() * 100.0)
+              mask = C > 12.0
+              if mask.any():
+                  ang = (np.degrees(np.arctan2(b[mask], a[mask])) + 360.0) % 360.0
+                  ob = float(((ang >= 30) & (ang < 110)).mean() * 100.0)
+                  gr = float(((ang >= 110) & (ang < 200)).mean() * 100.0)
+                  bv = float(((ang >= 200) & (ang < 320)).mean() * 100.0)
+                  pr = float(((ang >= 320) | (ang < 30)).mean() * 100.0)
+              else:
+                  ob = gr = bv = pr = 0.0
+              line = f"{name:20s} f={fr:4d} | L50={L50:4.1f} L90-50={L90-L50:4.1f} C90={C90:4.1f} blk={blk:4.1f}% | OB={ob:4.1f}% G={gr:4.1f}% BV={bv:4.1f}% PR={pr:4.1f}%"
+              print(line)
+              cielab_lines.append(line)
+
+              if fr in heroes:
+                  out1080 = f"qa/stills/{name}_1080.png"
+                  subprocess.run([
+                      "npx", "remotion", "still", "/tmp/bundle_ice", "IceShip", out1080,
+                      f"--frame={fr}", "--scale=1.0", "--gl=swangle", "--timeout=180000", "--log=error"
+                  ], check=True)
+
+          with open("qa/stills/cielab_report.txt", "w") as fh:
+              fh.write("\n".join(cielab_lines) + "\n")
+
+          # Build crisp ~800-840px wide labeled contact sheet (4 cols x 4 rows)
+          cols, rows = 4, 4
+          tw, th = 200, 356
+          pad, hdr = 6, 20
+          sheet = Image.new("RGB", (cols*(tw+pad)+pad, rows*(th+hdr+pad)+pad), (20, 26, 38))
+          draw = ImageDraw.Draw(sheet)
+          for i, (name, fr, p) in enumerate(paths_540):
+              r, c = divmod(i, cols)
+              x0, y0 = pad + c*(tw+pad), pad + r*(th+hdr+pad)
+              draw.text((x0+4, y0+3), f"{name} | f{fr}", fill=(240, 246, 255))
+              im = Image.open(p).resize((tw, th), Image.Resampling.LANCZOS)
+              sheet.paste(im, (x0, y0+hdr))
+          sheet.save("qa/stills/contact_sheet_stop3.jpg", quality=92)
+          print("Saved qa/stills/contact_sheet_stop3.jpg")
+          PY
+          cp out/checks_ice_ship.txt qa/stills/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stop3-stills
+          path: qa/stills/

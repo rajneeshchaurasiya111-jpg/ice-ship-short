@@ -7,6 +7,7 @@ import { ropeTime } from "../../kit/rope";
 import { applySiteLight, type Lamp } from "../../kit/character/paint";
 import { mountIceLights, type PlaceKey, type IceLights } from "./lights_ice";
 import { buildAllSets, PLACE_X, type IceSets } from "./sets";
+import { PLACE_FLOOR_Y } from "./layout";
 
 export const D_SCALE = 0.5;
 export const m2D = (m: number) => m / D_SCALE;
@@ -59,7 +60,8 @@ export const mountIceWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
         sea.update(t, cam, { ...e.sea, sun: e.sun, sunCol: e.sunCol });
       }
       sets.update(F, place, t, e.sun, e.sunCol, cam, anim);
-      chars.position.set(PLACE_X[place], 0, 0);
+      const fy = place === "equator" ? sets.seaShip.g.position.y + PLACE_FLOOR_Y.equator : PLACE_FLOOR_Y[place];
+      chars.position.set(PLACE_X[place], fy, 0);
       chars.updateMatrixWorld(true);
       return e;
     },

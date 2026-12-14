@@ -1,84 +1,383 @@
-// Pirate ship example · THE ACTING: the pose of each character as a PURE function of the frame (no three.js scene, no browser).
-// Same frame in → same pose out, so any frame renders on its own and the checkers can measure every frame without rendering.
-// Everything here is in D (head widths), in the space of the characters' group, which hangs from the deck (x bow, y up, z starboard).
+// ice_ship · ACTING: pure function f -> list of active characters + poses in local D space (1 D = 0.5 m).
+// Rules: flat 2D card faces to camera, planted feet (0 px slide), hands busy, 1-f face snaps (>= 13 faces),
+// loose blink ~1/15 s, mouths CLOSED during narrator VO, zero squash/stretch/filler breathing!
 import { local, DIM, type Pose3, type V3, type Face } from "../../kit/character/skeleton";
-import { stepWalk, talk, blinkAt, faceChange, ramp, mix, mix3, type StepPlan } from "../../kit/character/motion";
-import { CAPTAIN, DECKHAND, DECKHAND_GRIN } from "./cast";
-import { BARREL, barrelLid, CAPTAIN_AT, DECKHAND_FROM, DECKHAND_TO, BEATS, CAPTAIN_WORDS, DECKHAND_WORDS, shipCam, m2D, D_SCALE } from "./layout";
+import { blinkAt, ramp, mix, mix3 } from "../../kit/character/motion";
+import type { Style3 } from "../../kit/character/build";
+import { HERO, NEWSBOY, MOCK_MERCHANT, GUARD, CARPENTER, CREW_RED, CREW_BLUE, CAL_BOSS, CAL_BYSTANDER, BYSTANDER_INDIGO, FACES } from "./cast";
+import { shotAt, m2D } from "./layout";
 
-/** radius of the hand ball in metres (DIM.hand 0.08 D × D_SCALE) */
-export const HAND_R = 0.08 * D_SCALE;
 const D2 = (p: [number, number]): [number, number] => [m2D(p[0]), m2D(p[1])];
-/** where the characters face: the camera in the middle of the shot (a fixed point, so bodies don't spin with the moving camera) */
-const CAM_MID = shipCam(150).pos.map(m2D) as V3;
-const towards = (p: [number, number], q: [number, number]) => Math.atan2(q[0] - p[0], q[1] - p[1]);
-/** offset in the character's own frame (right, up, front) → group space, around the origin */
 const dl = (turn: number, right: number, up: number, front: number): V3 => local([0, 0, 0], turn, right, up, front);
-
-// ---------- a resting stance: weight on one leg, the free foot open and a little forward ----------
-type Stance = { at: [number, number]; turn: number; weight?: 1 | -1; open?: number; lean?: [number, number]; bend?: [number, number]; head?: Pose3["head"];
-  /** hands relative to the hips (right, up, front) … */ handR: V3; handL: V3;
-  /** … or absolute (group space, D): a hand resting ON something */ handRAt?: V3; handLAt?: V3;
-  elbowR?: V3; elbowL?: V3; face: Face };
-/** the free foot rests on its toe: pitch FREE_TOE, and the ankle lifted exactly so the toe tip lands on the deck (foot hook = DIM.foot) */
 const FREE_TOE = 0.45, FREE_TOE_LIFT = DIM.foot * Math.sin(FREE_TOE);
-export function stance(o: Stance): Pose3 {
-  const g = o.turn, w = o.weight ?? 1, c = local([o.at[0], 1.21, o.at[1]], g, 0.1 * w, 0, 0), floor: V3 = [o.at[0], 0.034, o.at[1]];
-  const support = { p: local(floor, g, 0.3 * w, 0, 0), heading: g - 0.6 * w }, free = { p: local(floor, g, -(0.36 + (o.open ?? 0)) * w, FREE_TOE_LIFT, 0.22), heading: g + 0.55 * w, toe: FREE_TOE };
-  const kneeA = dl(g, 0.9 * w, 0, 0.45), kneeB = dl(g, -0.25 * w, 0, 1);
-  return { hips: c, turn: g, lean: o.lean, bend: o.bend, head: o.head, footR: w > 0 ? support : free, footL: w > 0 ? free : support, kneePoleR: w > 0 ? kneeA : kneeB, kneePoleL: w > 0 ? kneeB : kneeA,
-    handR: o.handRAt ?? local(c, g, ...o.handR), handL: o.handLAt ?? local(c, g, ...o.handL), elbowPoleR: o.elbowR, elbowPoleL: o.elbowL, face: o.face };
+
+type StanceOpts = {
+  at: [number, number];
+  turn: number;
+  weight?: 1 | -1;
+  open?: number;
+  hipsY?: number;
+  lean?: [number, number];
+  bend?: [number, number];
+  head?: Pose3["head"];
+  handR: V3;
+  handL: V3;
+  handRAt?: V3;
+  handLAt?: V3;
+  face: Face;
+};
+
+export function stance(o: StanceOpts): Pose3 {
+  const g = o.turn, w = o.weight ?? 1;
+  const c = local([o.at[0], o.hipsY ?? 1.21, o.at[1]], g, 0.08 * w, 0, 0);
+  const floor: V3 = [o.at[0], 0.034, o.at[1]];
+  const support = { p: local(floor, g, 0.28 * w, 0, 0), heading: g - 0.55 * w };
+  const free = { p: local(floor, g, -(0.34 + (o.open ?? 0.08)) * w, FREE_TOE_LIFT, 0.2), heading: g + 0.5 * w, toe: FREE_TOE };
+  const kA = dl(g, 0.85 * w, 0, 0.45), kB = dl(g, -0.25 * w, 0, 1);
+  return {
+    hips: c, turn: g, lean: o.lean, bend: o.bend, head: o.head,
+    footR: w > 0 ? support : free,
+    footL: w > 0 ? free : support,
+    kneePoleR: w > 0 ? kA : kB,
+    kneePoleL: w > 0 ? kB : kA,
+    handR: o.handRAt ?? local(c, g, ...o.handR),
+    handL: o.handLAt ?? local(c, g, ...o.handL),
+    elbowPoleR: dl(g, 1, -0.25, -0.35),
+    elbowPoleL: dl(g, -1, -0.25, -0.35),
+    face: o.face,
+  };
 }
 
-/** the face with the mouth of the word being said (one mouth shape per syllable) */
-const speaking = (base: Face, f: number, words: { t: string; f0: number; f1: number }[]): Face => {
-  const s = talk(f, words); return s.talking ? { ...base, mouth: "talk", talk: s.mouth } : base; };
+/** 1-frame snap helper (acting_and_poses.md §3) */
+const snap = (f: number, list: [number, Face][]): Face => {
+  let out = list[0][1];
+  for (const [f0, fc] of list) if (f >= f0) out = fc;
+  return out;
+};
 
-// ---------- the captain: leans his left hand on the barrel, turns to the deckhand, points at the sea and gives the order ----------
-const CAP = D2(CAPTAIN_AT), CAP_TURN = towards(CAP, [CAM_MID[0], CAM_MID[2]]) + 0.25;
-/** where his left hand rests: on the barrel lid, 12 cm in from the centre towards him, the ball just touching the lid */
-export const CAPTAIN_HAND_ON_LID: V3 = (() => { const b = BARREL.at, d = [CAPTAIN_AT[0] - b[0], CAPTAIN_AT[1] - b[1]], l = Math.hypot(d[0], d[1]);
-  return [m2D(b[0] + (d[0] / l) * 0.12), m2D(barrelLid() + HAND_R + 0.001), m2D(b[1] + (d[1] / l) * 0.12)]; })();
+/** Loose blink (~1 per 15 s) — NEVER frequent! */
+const looseBlink = (f: number, at: number[]): number => blinkAt(f, at);
 
-export function captainPose(f: number): Pose3 {
-  const B = BEATS, look = ramp(f, B.captainTurns, B.captainTurns + 8);
-  // point: anticipation (the hand dips and pulls back), the strike out, a hold, then back to rest
-  const rest: V3 = [0.55, 0.4, 0.15], back: V3 = [0.5, 0.22, -0.08], out: V3 = [0.95, 1.35, 0.55];
-  const a = ramp(f, B.point[0] - 8, B.point[0]), s = ramp(f, B.point[0], B.point[1]), r = ramp(f, B.captainTalks[1] - 6, B.captainTalks[1] + 10);
-  const handR = mix3(mix3(mix3(rest, back, a), out, s), rest, r);
-  const talking = f >= B.captainTalks[0] && f < B.captainTalks[1];
-  const face = speaking({ ...CAPTAIN.face, blink: blinkAt(f, [40, 86, 178, 262]) }, f, CAPTAIN_WORDS);
-  return stance({ at: CAP, turn: CAP_TURN, weight: 1, open: 0.1, lean: [-0.03, -0.04 + 0.03 * s * (1 - r)], bend: [0.03, -0.02],
-    head: { turn: mix(0.2, -0.35, look), tilt: -0.05 + 0.06 * look, dy: talking ? 0.015 * Math.sin(f * 0.9) : 0 },
-    handR, handL: [-0.52, 0.36, 0.1], handLAt: CAPTAIN_HAND_ON_LID,
-    elbowR: dl(CAP_TURN, 1, -0.2, -0.3), elbowL: dl(CAP_TURN, -1, -0.2, -0.3), face });
+export interface ActiveChar { id: string; style: Style3; pose: Pose3 }
+
+export function activeCast(F: number): ActiveChar[] {
+  const sh = shotAt(F);
+  const f = Math.floor(F);
+
+  switch (sh.id) {
+    case "S01_hook": {
+      // Hero shoving big crystal ice block into sawdust hold + Crew helper guiding
+      const push = ramp(f, 0, 18) * (1 - ramp(f, 45, 72)) * 0.8 + 0.2 * ramp(f, 72, 120);
+      const hf = snap(f, [[0, FACES.determined], [42, FACES.focus], [85, FACES.smug]]);
+      return [
+        {
+          id: "hero", style: HERO.style,
+          pose: stance({
+            at: D2([-0.52, -0.15]), turn: 0.35, weight: 1,
+            lean: [0.08 + 0.08 * push, -0.05],
+            head: { tilt: -0.05 + 0.08 * push },
+            handR: [0.68, 0.72, 0.65 + 0.25 * push],
+            handL: [0.35, 0.62, 0.7 + 0.2 * push],
+            face: { ...hf, blink: looseBlink(f, [92]) },
+          }),
+        },
+        {
+          id: "crew_blue", style: CREW_BLUE.style,
+          pose: stance({
+            at: D2([1.65, -0.45]), turn: -0.42, weight: -1,
+            handR: [-0.3, 0.85, 0.5],
+            handL: [-0.52, 0.45, 0.15],
+            face: { ...(f > 55 ? FACES.doubt : FACES.worried), blink: looseBlink(f, [110]) },
+          }),
+        },
+      ];
+    }
+
+    case "S02_mock": {
+      // Newsboy waves spinning paper; Merchant & Bystander laugh in staggered chain reaction (+3 f)!
+      const wave = Math.sin(f * 0.24) * 0.25;
+      const laughM = f >= 148 ? Math.sin((f - 148) * 0.42) * 0.06 : 0;
+      const laughB = f >= 152 ? Math.sin((f - 152) * 0.4) * 0.06 : 0;
+      return [
+        {
+          id: "newsboy", style: NEWSBOY.style,
+          pose: stance({
+            at: D2([-0.92, 0.45]), turn: 0.28, weight: 1,
+            handR: [0.62, 1.35 + wave, 0.42],
+            handL: [-0.46, 0.5, 0.2],
+            head: { tilt: 0.08 },
+            face: snap(f, [[124, FACES.laugh], [205, FACES.mockGrin]]),
+          }),
+        },
+        {
+          id: "mock_merchant", style: MOCK_MERCHANT.style,
+          pose: stance({
+            at: D2([0.92, -0.4]), turn: -0.32, weight: -1,
+            lean: [-0.05, laughM],
+            handR: [0.46, 0.92 + laughM * 2, 0.35],
+            handL: [-0.52, 0.42, 0.1],
+            face: snap(f, [[124, FACES.doubt], [148, FACES.laugh], [220, FACES.mockGrin]]),
+          }),
+        },
+        {
+          id: "bystander_indigo", style: BYSTANDER_INDIGO.style,
+          pose: stance({
+            at: D2([1.95, -0.95]), turn: -0.45, weight: 1,
+            lean: [0, laughB],
+            handR: [0.55, 0.85, 0.32],
+            handL: [-0.45, 0.42, 0.18],
+            face: snap(f, [[124, FACES.focus], [152, FACES.laugh]]),
+          }),
+        },
+      ];
+    }
+
+    case "S03_melt": {
+      // Hero gestures helplessly beside melting ice block in tropical sun
+      const k = ramp(f, 275, 345);
+      return [
+        {
+          id: "hero", style: HERO.style,
+          pose: stance({
+            at: D2([-1.25, -0.35]), turn: 0.45, weight: -1,
+            handR: [0.55 + 0.2 * k, 0.85 - 0.15 * k, 0.45],
+            handL: [-0.45, 0.52, 0.2],
+            head: { tilt: mix(0, 0.12, k) },
+            face: snap(f, [[269, FACES.worried], [320, FACES.grimace]]),
+          }),
+        },
+      ];
+    }
+
+    case "S04_prison": {
+      // S04: slumped in debtors cell behind iron bars (Guard outside/beside) -> S05 (f>=494): stands tall determined!
+      const rise = ramp(f, 494, 514);
+      const hf = snap(f, [[374, FACES.sadSlump], [435, FACES.grimace], [494, FACES.determined], [535, FACES.ringStare]]);
+      return [
+        {
+          id: "hero", style: HERO.style,
+          pose: stance({
+            at: D2([0.05, -1.2]), turn: 0.08, weight: 1,
+            hipsY: mix(0.96, 1.21, rise),
+            lean: [0, mix(0.08, -0.04, rise)],
+            head: { tilt: mix(0.14, 0, rise), dy: mix(-0.08, 0, rise) },
+            handR: mix3([0.38, 0.46, 0.35], [0.52, 1.22, 0.42], rise),
+            handL: mix3([-0.38, 0.46, 0.35], [-0.45, 0.48, 0.25], rise),
+            face: { ...hf, blink: looseBlink(f, [450]) },
+          }),
+        },
+        {
+          id: "guard", style: GUARD.style,
+          pose: stance({
+            at: D2([-1.45, -0.85]), turn: 0.38, weight: -1,
+            handR: [0.46, 0.72, 0.25],
+            handL: [-0.44, 0.46, 0.14],
+            face: snap(f, [[374, FACES.smug], [498, FACES.shockO]]),
+          }),
+        },
+      ];
+    }
+
+    case "S06_hold": {
+      // Hero points at 18 IN GAP while Carpenter rams golden sawdust tight!
+      const tamp = f >= 682 ? Math.abs(Math.sin((f - 682) * 0.28)) * 0.48 : 0;
+      return [
+        {
+          id: "hero", style: HERO.style,
+          pose: stance({
+            at: D2([-1.1, -0.95]), turn: 0.25, weight: 1,
+            handR: [0.68, 1.15, 0.48],
+            handL: [-0.46, 0.45, 0.18],
+            face: snap(f, [[568, FACES.focus], [682, FACES.determined]]),
+          }),
+        },
+        {
+          id: "carpenter", style: CARPENTER.style,
+          pose: stance({
+            at: D2([0.95, -1.55]), turn: -0.25, weight: -1,
+            lean: [0, 0.06 * tamp],
+            handR: [0.32, 1.05 - tamp, 0.46],
+            handL: [-0.28, 0.92 - tamp, 0.44],
+            face: snap(f, [[568, FACES.proudSmile], [682, FACES.focus]]),
+          }),
+        },
+      ];
+    }
+
+    case "S08_stack": {
+      // Hero & Carpenter lock ice blocks tight like bricks
+      const lift = Math.sin(ramp(f, 788, 845) * Math.PI) * 0.32;
+      return [
+        {
+          id: "hero", style: HERO.style,
+          pose: stance({
+            at: D2([-0.52, -0.15]), turn: 0.32, weight: 1,
+            handR: [0.62, 0.72 + lift, 0.56],
+            handL: [0.22, 0.68 + lift, 0.56],
+            face: FACES.focus,
+          }),
+        },
+        {
+          id: "carpenter", style: CARPENTER.style,
+          pose: stance({
+            at: D2([1.65, -0.35]), turn: -0.4, weight: -1,
+            handR: [-0.36, 0.76, 0.52],
+            handL: [-0.52, 0.5, 0.2],
+            face: FACES.proudSmile,
+          }),
+        },
+      ];
+    }
+
+    case "S09_voyage": {
+      // Crew + Hero standing atop Tuscany deck (placed at local ship height 0 since PLACE_FLOOR_Y=1.25)
+      return [
+        {
+          id: "hero", style: HERO.style,
+          pose: stance({
+            at: D2([0.85, 0.65]), turn: 0.15, weight: 1,
+            handR: [0.58, 1.32, 0.36],
+            handL: [-0.45, 0.52, 0.2],
+            face: FACES.determined,
+          }),
+        },
+        {
+          id: "crew_red", style: CREW_RED.style,
+          pose: stance({
+            at: D2([-0.85, 0.55]), turn: 0.25, weight: -1,
+            handR: [0.42, 0.85, 0.28],
+            handL: [-0.48, 0.45, 0.14],
+            face: FACES.hotSweat,
+          }),
+        },
+      ];
+    }
+
+    case "S10_arrive": {
+      // Sweating Calcutta merchants waiting with empty buckets + crew on hatch
+      const pull = ramp(f, 1106, 1150) * 0.45;
+      return [
+        {
+          id: "cal_boss", style: CAL_BOSS.style,
+          pose: stance({
+            at: D2([-1.15, 1.35]), turn: 0.22, weight: 1,
+            handR: [0.48, 0.85, 0.28],
+            handL: [-0.45, 0.48, 0.15],
+            face: snap(f, [[1013, FACES.hotSweat], [1106, FACES.doubt]]),
+          }),
+        },
+        {
+          id: "cal_bystander", style: CAL_BYSTANDER.style,
+          pose: stance({
+            at: D2([1.95, 1.55]), turn: -0.3, weight: -1,
+            handR: [0.46, 0.65, 0.22],
+            handL: [-0.48, 0.5, 0.2],
+            face: FACES.smug,
+          }),
+        },
+        {
+          id: "crew_red", style: CREW_RED.style,
+          pose: stance({
+            at: D2([-0.35, -1.05]), turn: 0.12, weight: 1,
+            lean: [0, -0.06 * pull],
+            handR: [0.45, 0.65 + pull, 0.42],
+            handL: [-0.45, 0.65 + pull, 0.42],
+            face: FACES.focus,
+          }),
+        },
+      ];
+    }
+
+    case "S12_reveal": {
+      // S12-13 dead stillness -> S14 (f=1237..1339) BIG EXAGGERATION shock recoil (NO blink during hold!) -> S15 "O O"
+      const pop = f >= 1237 && f < 1315 ? 1 : 0;
+      const bossFace = snap(f, [
+        [1157, FACES.doubt],
+        [1237, FACES.blankStun],
+        [1265, FACES.shockO],
+        [1340, FACES.aweBig],
+      ]);
+      return [
+        {
+          id: "cal_boss", style: CAL_BOSS.style,
+          pose: stance({
+            at: D2([-1.15, 1.35]), turn: 0.22, weight: 1,
+            lean: [0, pop ? -0.1 : 0],
+            handR: pop ? [0.68, 1.52, 0.35] : [0.48, 0.85, 0.28],
+            handL: pop ? [-0.68, 1.48, 0.32] : [-0.45, 0.48, 0.15],
+            head: { tilt: pop ? -0.09 : 0.04, dy: pop ? 0.05 : 0 },
+            face: bossFace,
+          }),
+        },
+        {
+          id: "cal_bystander", style: CAL_BYSTANDER.style,
+          pose: stance({
+            at: D2([1.95, 1.55]), turn: -0.32, weight: -1,
+            handR: f >= 1241 ? [0.62, 1.45, 0.3] : [0.46, 0.65, 0.22],
+            handL: [-0.48, 0.5, 0.2],
+            face: snap(f, [[1157, FACES.smug], [1241, FACES.shockO]]), // staggered +4 f chain reaction!
+          }),
+        },
+        {
+          id: "hero", style: HERO.style,
+          pose: stance({
+            at: D2([2.45, -1.25]), turn: -0.38, weight: 1,
+            handR: [0.55, 0.88, 0.32],
+            handL: [-0.46, 0.45, 0.15],
+            face: snap(f, [[1157, FACES.focus], [1237, FACES.proudSmile]]),
+          }),
+        },
+      ];
+    }
+
+    case "S16_xray": {
+      // Hero stands clean right side pointing at the sawdust insulation & still air bubbles
+      return [
+        {
+          id: "hero", style: HERO.style,
+          pose: stance({
+            at: D2([2.35, 0.72]), turn: -0.45, weight: 1,
+            handR: [0.52, 0.55, 0.2],
+            handL: [-0.88, 1.25, 0.48],
+            face: snap(f, [[1379, FACES.focus], [1500, FACES.proudSmile], [1682, FACES.smug]]),
+          }),
+        },
+      ];
+    }
+
+    case "S20_payoff":
+    default: {
+      // Merchants frozen in awe dropping hats beside gleaming stacked pond ice on Tuscany!
+      const drop = ramp(f, 1812, 1836);
+      return [
+        {
+          id: "cal_boss", style: CAL_BOSS.style,
+          pose: stance({
+            at: D2([-1.15, 1.35]), turn: 0.22, weight: 1,
+            handR: mix3([0.62, 1.48, 0.3], [0.46, 0.65, 0.24], drop),
+            handL: [-0.48, 0.52, 0.18],
+            face: { ...FACES.aweBig, blink: looseBlink(f, [1890]) },
+          }),
+        },
+        {
+          id: "cal_bystander", style: CAL_BYSTANDER.style,
+          pose: stance({
+            at: D2([1.95, 1.55]), turn: -0.32, weight: -1,
+            handR: [0.62, 1.25, 0.32],
+            handL: [-0.48, 0.52, 0.18],
+            face: FACES.shockO,
+          }),
+        },
+        {
+          id: "hero", style: HERO.style,
+          pose: stance({
+            at: D2([-0.35, -0.95]), turn: 0.2, weight: -1,
+            handR: [0.62, 1.15, 0.45],
+            handL: [-0.46, 0.48, 0.18],
+            face: FACES.proudSmile,
+          }),
+        },
+      ];
+    }
+  }
 }
-
-// ---------- the deckhand: walks in from aft, stops, grins at the order, answers and salutes ----------
-const FROM = D2(DECKHAND_FROM), TO = D2(DECKHAND_TO), HEADING = towards(FROM, TO), STEPS = 6;
-/** stride so that the last step lands on TO (the walk ends ~5.07 strides after the start: see stepWalk) */
-const STRIDE = (Math.hypot(TO[0] - FROM[0], TO[1] - FROM[1]) - 0.07) / (STEPS - 1);
-export const DECKHAND_WALK: StepPlan = { f0: BEATS.walkStart, origin: FROM, heading: HEADING, L: STRIDE, width: 0.17, steps: STEPS, height: 1.21, drop: 0.12 };
-export const WALK_END = BEATS.walkStart + Math.ceil(STEPS * 10.6);
-const DH_FACE_TURN = mix(towards(TO, CAP), towards(TO, [CAM_MID[0], CAM_MID[2]]), 0.6);
-
-export function deckhandPose(f: number): Pose3 {
-  const B = BEATS, w = stepWalk(DECKHAND_WALK, f), turn = mix(HEADING, DH_FACE_TURN, ramp(f, WALK_END - 4, WALK_END + 10));
-  // arms swing against the legs while walking; at rest they hang loose a little forward
-  const sw = 0.28 * w.forwardR;
-  let handR: V3 = local(w.hips, turn, 0.5, 0.3, 0.12 - sw), handL = local(w.hips, turn, -0.5, 0.3, 0.12 + sw);
-  // salute: right hand up to the brow, hold, and down
-  const up = ramp(f, B.salute[0], B.salute[1]), down = ramp(f, B.salute[1] + 22, B.salute[1] + 36), sal = up * (1 - down);
-  handR = mix3(handR, local(w.hips, turn, 0.32, 1.78, 0.34), sal);
-  // face: smile → grin (face change inside a blink) → talks with the grin; a nod when the order lands
-  const q = ramp(f, B.deckhandGrins, B.deckhandGrins + 10);
-  let face = faceChange(DECKHAND.face, DECKHAND_GRIN, q);
-  face = { ...face, blink: Math.max(face.blink ?? 0, blinkAt(f, [8, 128, 268])) };
-  face = speaking(face, f, DECKHAND_WORDS);
-  const nod = Math.sin(Math.PI * ramp(f, B.deckhandGrins + 4, B.deckhandGrins + 18));
-  return { hips: w.hips, turn, lean: [0, 0.04 * w.env], footR: w.footR, footL: w.footL, handR, handL,
-    elbowPoleR: dl(turn, 1, -0.3, -0.4), elbowPoleL: dl(turn, -1, -0.3, -0.4), kneePoleR: dl(turn, 0.2, 0, 1), kneePoleL: dl(turn, -0.2, 0, 1),
-    head: { turn: mix(0.1, 0.3, ramp(f, WALK_END, WALK_END + 12)), tilt: 0.05 * nod, dy: -0.06 * nod }, face };
-}
-
-export const POSES = [{ id: "captain", pose: captainPose, style: CAPTAIN.style }, { id: "deckhand", pose: deckhandPose, style: DECKHAND.style }];
