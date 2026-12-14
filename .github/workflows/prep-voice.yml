@@ -1,0 +1,52 @@
+name: Step 0-1 Voice Prep & Baseline Checks
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/prep-voice.yml'
+      - 'audio_in/**'
+
+jobs:
+  prep-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Node deps (exact pinned versions)
+        run: npm install --legacy-peer-deps
+      - name: Fetch Poly Haven CC0 assets
+        run: npm run fetch-assets
+      - name: Baseline typecheck
+        run: npm run typecheck
+      - name: Baseline pirate_ship check
+        run: npm run check
+      - name: Install Python audio libs + faster-whisper
+        run: python3 -m pip install --quiet numpy scipy soundfile faster-whisper pillow
+      - name: Run audio/voice_prep.py at exact 1.20x speed
+        run: |
+          mkdir -p audio_out
+          python3 audio/voice_prep.py audio_in/voice_en_raw.mp3 \
+            --out audio_out/voice_en.wav \
+            --lang en \
+            --text audio_in/voice_en.txt \
+            --speed 1.20 \
+            --cut 0.22 \
+            --hold 0.16 \
+            --hold-long 0.30 \
+            --fps 30.0 \
+            --words-out audio_out/words_en.json
+          ffmpeg -hide_banner -i audio_out/voice_en.wav -af ebur128=peak=true -f null - 2>&1 | tail -14
+      - name: Index usable non-horror files from audio-file repo
+        run: |
+          git clone --depth 1 --filter=blob:none --no-checkout https://github.com/rajneeshchaurasiya111-jpg/audio-file.git /tmp/audio-file
+          git -C /tmp/audio-file ls-tree -r --name-only HEAD assets/audio/Meta-open-sound assets/audio/sfx-kit > audio_out/audio_catalog_clean.txt
+          git -C /tmp/audio-file ls-tree -r --name-only HEAD assets/audio/halloween-soundboard assets/audio/SoundMonster | grep -iE "wood|door|creak|wind|water|wave|ocean|bell|hammer|step|foot|chain|splash|ice|crackle|metal|thud|drop|paper|ship|rope|steam|hat" | grep -viE "horror|scary|scream|ghost|zombie|evil|devil|demon|laugh|voice|vox|gasp|groan|moan|cry|monster|witch|kill|blood|die|dead|spook|creepy|haunt|organ|sad|ominous|dark|sinister|dread" > audio_out/audio_catalog_foley.txt || true
+          wc -l audio_out/audio_catalog_clean.txt audio_out/audio_catalog_foley.txt
+          rm -rf /tmp/audio-file
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-prep-out
+          path: audio_out/
