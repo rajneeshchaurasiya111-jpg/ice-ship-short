@@ -23,8 +23,10 @@ jobs:
         run: npm run typecheck
       - name: Baseline pirate_ship check
         run: npm run check
-      - name: Install Python audio libs + faster-whisper
-        run: python3 -m pip install --quiet numpy scipy soundfile faster-whisper pillow
+      - name: Install ffmpeg + Python audio libs + faster-whisper
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet numpy scipy soundfile faster-whisper pillow
       - name: Run audio/voice_prep.py at exact 1.20x speed
         run: |
           mkdir -p audio_out
