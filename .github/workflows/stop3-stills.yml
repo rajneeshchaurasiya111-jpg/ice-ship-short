@@ -24,6 +24,7 @@ jobs:
           ls -lh public/fonts/
           python3 -m pip install --quiet numpy scipy pillow opencv-python-headless
       - name: Typecheck + pirate_ship check + ice_ship checks.ts
+        shell: bash -eo pipefail {0}
         run: |
           npm run typecheck
           npm run check
@@ -98,7 +99,7 @@ jobs:
           with open("qa/stills/cielab_report.txt", "w") as fh:
               fh.write("\n".join(cielab_lines) + "\n")
 
-          # Build crisp ~800-840px wide labeled contact sheet (4 cols x 4 rows)
+          # Build crisp ~830px wide labeled contact sheet (4 cols x 4 rows)
           cols, rows = 4, 4
           tw, th = 200, 356
           pad, hdr = 6, 20
@@ -111,7 +112,25 @@ jobs:
               im = Image.open(p).resize((tw, th), Image.Resampling.LANCZOS)
               sheet.paste(im, (x0, y0+hdr))
           sheet.save("qa/stills/contact_sheet_stop3.jpg", quality=92)
-          print("Saved qa/stills/contact_sheet_stop3.jpg")
+          # Build face & sign close-up crop strip from 1080 hero stills
+          crops = []
+          for label, p, box in [
+              ("f0_hero_ice", "qa/stills/01_boston_f0_1080.png", (180, 350, 900, 1250)),
+              ("f440_prison", "qa/stills/05_prison_bars_1080.png", (200, 380, 880, 1280)),
+              ("f1265_reveal", "qa/stills/10_calcutta_reveal_1080.png", (160, 360, 920, 1300)),
+              ("f1580_xray", "qa/stills/12_xray_bubbles_1080.png", (140, 320, 940, 1320)),
+          ]:
+              if os.path.exists(p):
+                  ci = Image.open(p).crop(box).resize((260, 330), Image.Resampling.LANCZOS)
+                  crops.append((label, ci))
+          if crops:
+              cs = Image.new("RGB", (len(crops)*268+8, 362), (20, 26, 38))
+              cd = ImageDraw.Draw(cs)
+              for idx, (lbl, ci) in enumerate(crops):
+                  cd.text((10+idx*268, 6), lbl, fill=(240, 246, 255))
+                  cs.paste(ci, (8+idx*268, 24))
+              cs.save("qa/stills/hero_crops_1080.jpg", quality=92)
+          print("Saved contact_sheet_stop3.jpg and hero_crops_1080.jpg")
           PY
           cp out/checks_ice_ship.txt qa/stills/
       - uses: actions/upload-artifact@v4

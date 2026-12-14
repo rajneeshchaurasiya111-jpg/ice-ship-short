@@ -1,13 +1,15 @@
-// ice_ship · AUTOMATED CHECKS WITHOUT RENDERING (camera + two-capsule contacts + RULES.md assertions).
+// ice_ship · STRICT AUTOMATED CHECKS (camera + ALL-SHOT planted feet + toe touch + prop/character clearances + RULES.md).
 import * as THREE from "three";
 import { checkCamera } from "../../checkers/camera_check";
-import { checkContacts, capsuleAir, type P3 } from "../../checkers/contacts";
-import { DIM, type Pose3, type V3 } from "../../kit/character/skeleton";
-import { FRAMES, HEIGHT, CUTS, D_SCALE, camLocal, shotAt, CAPTION_CARDS } from "./layout";
+import { checkContacts, capsuleAir, plane, type P3, type Planted, type Touch } from "../../checkers/contacts";
+import { solvePose, DIM, type Pose3, type V3 } from "../../kit/character/skeleton";
+import { FRAMES, HEIGHT, CUTS, SHOTS, D_SCALE, camLocal, shotAt, CAPTION_CARDS, PROP_BOXES } from "./layout";
 import { activeCast } from "./acting";
 import { PLACE_PRESETS } from "./lights_ice";
 
-const m = (p: V3): P3 => [p[0] * D_SCALE, p[1] * D_SCALE, p[2] * D_SCALE];
+const m = (p: V3 | THREE.Vector3): P3 =>
+  Array.isArray(p) ? [p[0] * D_SCALE, p[1] * D_SCALE, p[2] * D_SCALE] : [p.x * D_SCALE, p.y * D_SCALE, p.z * D_SCALE];
+
 type Cap = { x: number; z: number; y0: number; y1: number; r: number };
 const bodyCaps = (pose: Pose3, width = 1): Cap[] => {
   const x = pose.hips[0] * D_SCALE, z = pose.hips[2] * D_SCALE, y = pose.hips[1];
@@ -22,8 +24,13 @@ const air = (A: Cap[], B: Cap[]) => {
   for (const a of A) for (const b of B) w = Math.min(w, capsuleAir(a, b));
   return w;
 };
+const jointsOf = (pose: Pose3, F: number) => {
+  const c = camLocal(F).pos.map((v) => v / D_SCALE);
+  return solvePose(pose, new THREE.Vector3(c[0] - pose.hips[0], c[1] - pose.hips[1] - 1.5, c[2] - pose.hips[2]).normalize());
+};
+const ANKLE = 0.034 * D_SCALE;
 
-// 1. Camera check across all 1921 frames
+// 1. Camera check across ALL 1921 frames
 const cam = checkCamera({
   frames: FRAMES,
   height: HEIGHT,
@@ -32,10 +39,40 @@ const cam = checkCamera({
   limits: { maxCuts: 12, maxStillPct: 8, maxRoll: 18, maxFov: 112 },
 });
 
-// 2. Character separation (all pairs in every active frame >= 3 cm air!)
+// 2. Planted support foot + free toe checks for EVERY active character in EVERY shot!
+const feetChecks: Planted[] = [];
+const touches: Touch[] = [];
+for (const sh of SHOTS) {
+  const sampleCast = activeCast(sh.a);
+  sampleCast.forEach((ch, idx) => {
+    const isRightWeight = Math.abs(ch.pose.footR.p[1] - 0.034) < 0.005;
+    feetChecks.push({
+      name: `${sh.id} ${ch.id} support foot`,
+      from: sh.a,
+      to: sh.b,
+      ground: ANKLE,
+      foot: (f) => m(isRightWeight ? activeCast(f)[idx].pose.footR.p : activeCast(f)[idx].pose.footL.p),
+    });
+    if (idx === 0) {
+      touches.push({
+        name: `${sh.id} ${ch.id} free toe`,
+        from: sh.a,
+        to: sh.b,
+        maxGap: 0.015,
+        point: (f) => {
+          const jt = jointsOf(activeCast(f)[idx].pose, f);
+          return m(isRightWeight ? jt.toeL : jt.toeR);
+        },
+        surface: plane(ANKLE),
+      });
+    }
+  });
+}
+
+// 3. Character-to-character & hero-prop clearance checks across ALL frames
 let minPairAir = Infinity;
 let worstPair = "";
-for (let f = 0; f < FRAMES; f += 3) {
+for (let f = 0; f < FRAMES; f += 2) {
   const cs = activeCast(f);
   for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
     const d = air(bodyCaps(cs[i].pose, cs[i].style.width ?? 1), bodyCaps(cs[j].pose, cs[j].style.width ?? 1));
@@ -43,13 +80,28 @@ for (let f = 0; f < FRAMES; f += 3) {
   }
 }
 
-// 3. Support foot planted check for Hero & CalBoss
+const bostonIceCap: Cap[] = [{
+  x: PROP_BOXES.bostonHeroIce.x, z: PROP_BOXES.bostonHeroIce.z,
+  y0: 0, y1: PROP_BOXES.bostonHeroIce.h,
+  r: Math.max(PROP_BOXES.bostonHeroIce.w, PROP_BOXES.bostonHeroIce.d) * 0.42,
+}];
+const prisonSlabCap: Cap[] = [{
+  x: PROP_BOXES.prisonSlab.x, z: PROP_BOXES.prisonSlab.z,
+  y0: 0, y1: PROP_BOXES.prisonSlab.h,
+  r: Math.max(PROP_BOXES.prisonSlab.w, PROP_BOXES.prisonSlab.d) * 0.42,
+}];
+
 const con = checkContacts({
-  frames: 124,
-  feet: [{ name: "hero right foot S01", foot: (f) => m(activeCast(f)[0].pose.footR.p), ground: 0.034 * D_SCALE }],
+  frames: FRAMES,
+  touches,
+  feet: feetChecks,
+  clear: [
+    { name: "S01 hero <-> bostonHeroIce", from: 0, to: 123, minAir: 0.03, air: (f) => air(bodyCaps(activeCast(f)[0].pose, activeCast(f)[0].style.width ?? 1), bostonIceCap) },
+    { name: "S04 hero <-> prisonSlab", from: 374, to: 567, minAir: 0.03, air: (f) => air(bodyCaps(activeCast(f)[0].pose, activeCast(f)[0].style.width ?? 1), prisonSlabCap) },
+  ],
 });
 
-// 4. RULES.md assertions (R4 words, R7 no pure black presets, R10 single-word captions <= 18 chars)
+// 4. RULES.md assertions
 const ruleLines: string[] = [];
 let rulesOk = true;
 const assert = (ok: boolean, msg: string) => { if (!ok) rulesOk = false; ruleLines.push(`${ok ? "PASS" : "FAIL"} ${msg}`); };

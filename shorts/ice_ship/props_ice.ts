@@ -105,10 +105,10 @@ export function newspaperCard(w = 0.86, h = 1.08): THREE.Group {
   }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const grp = new THREE.Group();
-  grp.add(
-    new THREE.Mesh(roundedBox(w, h, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: "#e5d9bc" })),
-    Object.assign(new THREE.Mesh(new THREE.PlaneGeometry(w * 0.98, h * 0.98), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide })), { position: new THREE.Vector3(0, 0, 0.012) })
-  );
+  const sheet = new THREE.Mesh(roundedBox(w, h, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: "#e5d9bc" }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.98, h * 0.98), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }));
+  face.position.set(0, 0, 0.012);
+  grp.add(sheet, face);
   return grp;
 }
 

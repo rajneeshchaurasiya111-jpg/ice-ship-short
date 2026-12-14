@@ -257,10 +257,16 @@ def main():
         "--out", raw_mix,
     ], check=True)
 
-    # Strict contract two-pass loudnorm (-14.1 LUFS / TP -2.0 / LRA 2.3) + alimiter=limit=0.794:level=0!
+    # Gentle voice-gluing compressor + strict contract two-pass loudnorm (-14.1 LUFS / TP -2.0 / LRA 2.3) + alimiter(level=0)
+    pre_comp = os.path.join(OUT_DIR, "mix_comp.wav")
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-y", "-i", raw_mix,
+        "-af", "acompressor=threshold=-22dB:ratio=3.0:attack=10:release=140:knee=4:makeup=2dB",
+        "-ar", "48000", "-ac", "2", "-c:a", "pcm_f32le", pre_comp
+    ], check=True)
     final_mix = os.path.join(OUT_DIR, "mix_en.wav")
     r1 = subprocess.run([
-        "ffmpeg", "-hide_banner", "-i", raw_mix,
+        "ffmpeg", "-hide_banner", "-i", pre_comp,
         "-af", "loudnorm=I=-14.1:TP=-2.0:LRA=2.3:print_format=json",
         "-f", "null", "-"
     ], capture_output=True, text=True, check=True)
@@ -273,7 +279,7 @@ def main():
         f":offset={j['target_offset']},alimiter=limit=0.794:level=0"
     )
     subprocess.run([
-        "ffmpeg", "-v", "error", "-y", "-i", raw_mix,
+        "ffmpeg", "-v", "error", "-y", "-i", pre_comp,
         "-af", af_pass2, "-ar", "48000", "-ac", "2", "-c:a", "pcm_s24le", final_mix
     ], check=True)
 

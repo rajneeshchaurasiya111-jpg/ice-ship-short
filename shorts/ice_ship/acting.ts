@@ -253,49 +253,19 @@ export function activeCast(F: number): ActiveChar[] {
       ];
     }
 
-    case "S10_arrive": {
-      // Sweating Calcutta merchants waiting with empty buckets + crew on hatch
-      const pull = ramp(f, 1106, 1150) * 0.45;
-      return [
-        {
-          id: "cal_boss", style: CAL_BOSS.style,
-          pose: stance({
-            at: D2([-1.15, 1.35]), turn: 0.22, weight: 1,
-            handR: [0.48, 0.85, 0.28],
-            handL: [-0.45, 0.48, 0.15],
-            face: snap(f, [[1013, FACES.hotSweat], [1106, FACES.doubt]]),
-          }),
-        },
-        {
-          id: "cal_bystander", style: CAL_BYSTANDER.style,
-          pose: stance({
-            at: D2([1.95, 1.55]), turn: -0.3, weight: -1,
-            handR: [0.46, 0.65, 0.22],
-            handL: [-0.48, 0.5, 0.2],
-            face: FACES.smug,
-          }),
-        },
-        {
-          id: "crew_red", style: CREW_RED.style,
-          pose: stance({
-            at: D2([-0.35, -1.05]), turn: 0.12, weight: 1,
-            lean: [0, -0.06 * pull],
-            handR: [0.45, 0.65 + pull, 0.42],
-            handL: [-0.45, 0.65 + pull, 0.42],
-            face: FACES.focus,
-          }),
-        },
-      ];
-    }
-
-    case "S12_reveal": {
-      // S12-13 dead stillness -> S14 (f=1237..1339) BIG EXAGGERATION shock recoil (NO blink during hold!) -> S15 "O O"
+    case "S10_calcutta": {
+      // Sweating merchants waiting -> crew pries hatch (1106..1156) -> dead suspense -> S14 (1237..1339) BIG EXAGGERATION shock recoil!
+      const pull = f >= 1106 && f < 1165 ? ramp(f, 1106, 1150) * 0.45 : 0;
       const pop = f >= 1237 && f < 1315 ? 1 : 0;
       const bossFace = snap(f, [
-        [1157, FACES.doubt],
+        [1013, FACES.hotSweat],
+        [1106, FACES.doubt],
         [1237, FACES.blankStun],
         [1265, FACES.shockO],
-        [1340, FACES.aweBig],
+      ]);
+      const bystFace = snap(f, [
+        [1013, FACES.smug],
+        [1241, FACES.shockO], // staggered +4 f chain reaction!
       ]);
       return [
         {
@@ -315,7 +285,43 @@ export function activeCast(F: number): ActiveChar[] {
             at: D2([1.95, 1.55]), turn: -0.32, weight: -1,
             handR: f >= 1241 ? [0.62, 1.45, 0.3] : [0.46, 0.65, 0.22],
             handL: [-0.48, 0.5, 0.2],
-            face: snap(f, [[1157, FACES.smug], [1241, FACES.shockO]]), // staggered +4 f chain reaction!
+            face: bystFace,
+          }),
+        },
+        {
+          id: "crew_red", style: CREW_RED.style,
+          pose: stance({
+            at: D2([-0.35, -1.05]), turn: 0.12, weight: 1,
+            lean: [0, -0.06 * pull],
+            handR: [0.45, 0.65 + pull, 0.42],
+            handL: [-0.45, 0.65 + pull, 0.42],
+            face: snap(f, [[1013, FACES.focus], [1237, FACES.proudSmile]]),
+          }),
+        },
+      ];
+    }
+
+    case "S15_q": {
+      // Shocked "O O" close-up on CAL_BOSS
+      return [
+        {
+          id: "cal_boss", style: CAL_BOSS.style,
+          pose: stance({
+            at: D2([-1.15, 1.35]), turn: 0.22, weight: 1,
+            lean: [0, -0.05],
+            handR: [0.62, 1.38, 0.32],
+            handL: [-0.58, 1.34, 0.30],
+            head: { tilt: -0.04 },
+            face: FACES.aweBig,
+          }),
+        },
+        {
+          id: "cal_bystander", style: CAL_BYSTANDER.style,
+          pose: stance({
+            at: D2([1.95, 1.55]), turn: -0.32, weight: -1,
+            handR: [0.62, 1.35, 0.3],
+            handL: [-0.48, 0.5, 0.2],
+            face: FACES.shockO,
           }),
         },
         {
@@ -324,7 +330,7 @@ export function activeCast(F: number): ActiveChar[] {
             at: D2([2.45, -1.25]), turn: -0.38, weight: 1,
             handR: [0.55, 0.88, 0.32],
             handL: [-0.46, 0.45, 0.15],
-            face: snap(f, [[1157, FACES.focus], [1237, FACES.proudSmile]]),
+            face: FACES.proudSmile,
           }),
         },
       ];

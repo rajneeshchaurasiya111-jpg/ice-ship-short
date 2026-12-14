@@ -50,10 +50,10 @@ export const SHOTS: ShotDef[] = [
   { id: "S06_hold", a: 568, b: 787, place: "hold_build", label: "S06-07 18in Sawdust Wall" },
   { id: "S08_stack", a: 788, b: 864, place: "boston", label: "S08 Masonry Ice Stack" },
   { id: "S09_voyage", a: 865, b: 1012, place: "equator", label: "S09 Equator Voyage" },
-  { id: "S10_arrive", a: 1013, b: 1156, place: "calcutta", label: "S10-11 Calcutta Hatch" },
-  { id: "S12_reveal", a: 1157, b: 1378, place: "calcutta", label: "S12-15 100T Reveal & Big Gag" },
+  { id: "S10_calcutta", a: 1013, b: 1339, place: "calcutta", label: "S10-14 Calcutta Hatch & 100T Reveal" },
+  { id: "S15_q", a: 1340, b: 1378, place: "calcutta", label: "S15 Boss Shock Close-Up" },
   { id: "S16_xray", a: 1379, b: 1798, place: "xray", label: "S16-19 X-Ray Mechanism" },
-  { id: "S20_payoff", a: 1799, b: 1920, place: "calcutta", label: "S20 Calcutta Payoff & Loop" },
+  { id: "S20_payoff", a: 1799, b: 1920, place: "calcutta", label: "S20 Calcutta Payoff" },
 ];
 
 export const CUTS: number[] = SHOTS.slice(1).map((s) => s.a);
@@ -114,9 +114,9 @@ export function camLocal(F: number): CamLocal {
       return { pos: lerp3([-1.15, 1.22, 2.85], [0.85, 1.12, 2.15], k), target: lerp3([0.22, 1.05, -1.35], [0.35, 1.08, -1.35], k), fov: lerp(89, 83, k), roll: -0.9 + 1.8 * k };
     }
     case "S06_hold": {
-      // Double-wall 18 IN GAP cavity with rising sawdust fill + Hero & Carpenter
+      // Wide establishing jump (>3.2m from prison end) -> smooth push to 18 IN GAP sawdust cavity!
       const k = u;
-      return { pos: lerp3([2.45, 1.52, 2.95], [-0.25, 1.22, 1.35], sm(k)), target: lerp3([0.1, 1.18, -1.85], [0.0, 1.28, -2.56], sm(k)), fov: lerp(90, 81, sm(k)), roll: 1.0 * Math.sin(u * Math.PI) };
+      return { pos: lerp3([3.45, 1.88, 4.15], [-0.25, 1.24, 1.38], sm(k)), target: lerp3([0.05, 1.15, -2.0], [0.0, 1.28, -2.56], sm(k)), fov: lerp(91, 81, sm(k)), roll: 1.0 * Math.sin(u * Math.PI) };
     }
     case "S08_stack": {
       // Boston tight masonry stacking beat
@@ -135,23 +135,22 @@ export function camLocal(F: number): CamLocal {
         roll: 2.0 * Math.sin(u * Math.PI),
       };
     }
-    case "S10_arrive": {
-      // Calcutta Hooghly dock arrival wide glide -> deck hatch
-      const k = u;
-      return { pos: lerp3([-3.2, 3.0, 7.6], [0.45, 2.55, 4.1], sm(k)), target: lerp3([0.2, 2.2, -1.4], [0.95, 2.05, -1.5], sm(k)), fov: lerp(90, 84, sm(k)), roll: -1.0 * (1 - k) };
-    }
-    case "S12_reveal": {
-      // S12-S13 tense creep onto hatch -> S14 (f=1237..1339) BIG EXAGGERATION frost burst -> S15 (f=1340..1378) shock close-up!
+    case "S10_calcutta": {
+      // Continuous Calcutta arc: wide dock arrival -> hatch creak -> tense steam creep -> S14 (f=1237) BIG EXAGGERATION frost burst!
+      if (f < 1157) {
+        const k = (f - 1013) / 144;
+        return { pos: lerp3([-3.2, 3.0, 7.6], [1.85, 2.58, 3.1], sm(k)), target: lerp3([0.2, 2.2, -1.4], [1.1, 2.05, -1.55], sm(k)), fov: lerp(90, 85, sm(k)), roll: -1.0 * (1 - k) };
+      }
       if (f < 1237) {
         const k = (f - 1157) / 80;
         return { pos: lerp3([1.85, 2.58, 3.1], [1.35, 2.48, 2.15], k), target: [1.1, 2.05, -1.55], fov: lerp(85, 79, k), roll: 0.4 * Math.sin(k * Math.PI) };
       }
-      if (f < 1340) {
-        const k = (f - 1237) / 103;
-        return { pos: lerp3([1.35, 2.25, 2.45], [-0.45, 2.62, 4.65], sm(k)), target: lerp3([1.1, 2.2, -1.55], [0.85, 2.35, -1.2], sm(k)), fov: lerp(86, 94, sm(k)), roll: -2.2 * Math.sin(k * Math.PI) };
-      }
-      // S15 close-up on CAL_BOSS shocked face!
-      const k = (f - 1340) / 38;
+      const k = (f - 1237) / 102;
+      return { pos: lerp3([1.35, 2.25, 2.45], [-0.45, 2.62, 4.65], sm(k)), target: lerp3([1.1, 2.2, -1.55], [0.85, 2.35, -1.2], sm(k)), fov: lerp(86, 94, sm(k)), roll: -2.2 * Math.sin(k * Math.PI) };
+    }
+    case "S15_q": {
+      // Hard cut close-up on CAL_BOSS shocked "O O" face!
+      const k = u;
       return { pos: lerp3([-0.75, 2.48, 3.55], [-0.95, 2.44, 2.75], k), target: [-1.15, 2.42, 1.35], fov: lerp(80, 75, k), roll: 1.8 * k };
     }
     case "S16_xray": {
