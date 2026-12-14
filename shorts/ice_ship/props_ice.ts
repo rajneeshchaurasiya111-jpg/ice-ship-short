@@ -290,8 +290,9 @@ export function cloudBank(x: number, y: number, z: number, scale = 1, tint = "#f
     p.scale.set(1.3, 0.78, 0.7); p.position.set(cx * scale, cy * scale, cz * scale);
     g.add(p);
   }
-  const base = new THREE.Mesh(new THREE.SphereGeometry(3.1 * scale, 14, 8), mShade);
-  base.scale.set(1.45, 0.34, 0.7); base.position.set(0.2 * scale, -0.35 * scale, -0.15 * scale);
+  // Soften cloud underside so it blends cleanly without hard pancake rim
+  const base = new THREE.Mesh(new THREE.SphereGeometry(2.6 * scale, 14, 10), mShade);
+  base.scale.set(1.38, 0.52, 0.72); base.position.set(0.15 * scale, -0.18 * scale, -0.18 * scale);
   g.add(base);
   g.position.set(x, y, z);
   return g;
@@ -307,8 +308,9 @@ export function distantIsland(w = 14, h = 6.5, seed = 3, withPalms = true, snow 
   A.cyl(w * 0.52, h * 0.55, mRock, 0, h * 0.25, 0, [0, 0.2, 0], 10, w * 0.36);
   A.cyl(w * 0.34, h * 0.48, mRock, -w * 0.14, h * 0.62, -0.3, [0, 0.5, 0.05], 9, w * 0.18);
   A.cyl(w * 0.25, h * 0.35, mRock, w * 0.2, h * 0.48, 0.4, [0, 0.1, -0.08], 8, w * 0.13);
-  A.cyl(w * 0.38, 0.45, mTop, -w * 0.14, h * 0.87, -0.3, [0, 0, 0], 10, w * 0.2);
-  A.cyl(w * 0.28, 0.38, mTop, w * 0.2, h * 0.67, 0.4, [0, 0, 0], 9, w * 0.14);
+  // Lush rounded green/snow crowns tucked snugly INSIDE rock ridge tops (no floating saucer!)
+  A.cyl(w * 0.16, 0.52, mTop, -w * 0.14, h * 0.85, -0.3, [0, 0, 0], 12, w * 0.22);
+  A.cyl(w * 0.11, 0.44, mTop, w * 0.2, h * 0.65, 0.4, [0, 0, 0], 10, w * 0.16);
   g.add(A.done(true));
   // White surf foam collar at waterline
   const surf = new THREE.Mesh(
@@ -542,24 +544,24 @@ export function routeMapCard(w = 2.0, h = 1.32): THREE.Group {
   return grp;
 }
 
-/** Sawdust golden mound using fibrous wood-shaving texture + curled chips */
+/** Sawdust golden mound: 100% solid multi-lobe SphereGeometry heap with fibrous wood-shaving texture + curled chips */
 export function sawdustMound(r = 0.95, h = 0.56, seed = 3): THREE.Group {
   const g = new THREE.Group(), R = rnd(seed * 31 + 7);
   const mat = worldMat("#ffffff", { shine: 0, map: sawdustRichTex([2, 2]) });
-  const mound = new THREE.Mesh(new THREE.ConeGeometry(r, h, 24, 3), mat);
-  mound.position.y = h / 2; mound.castShadow = true; mound.receiveShadow = true;
-  // Soften top apex into rounded pile
-  const p = mound.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i), u = (y + h / 2) / h;
-    p.setX(i, p.getX(i) * (1 + 0.18 * Math.sin(u * Math.PI)));
-    p.setZ(i, p.getZ(i) * (1 + 0.18 * Math.sin(u * Math.PI)));
-  }
-  mound.geometry.computeVertexNormals();
+  const mainGeo = new THREE.SphereGeometry(r, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+  const mound = new THREE.Mesh(mainGeo, mat);
+  mound.scale.set(1.0, h / r, 0.92);
+  mound.castShadow = true; mound.receiveShadow = true;
   g.add(mound);
+  // Two smaller organic side lobes so the pile reads like a natural poured heap
+  for (const [lx, lz, lr, lh] of [[-r * 0.48, r * 0.18, r * 0.52, h * 0.55], [r * 0.46, -r * 0.12, r * 0.46, h * 0.48]] as const) {
+    const lobe = new THREE.Mesh(new THREE.SphereGeometry(lr, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat);
+    lobe.position.set(lx, 0, lz); lobe.scale.set(1.0, lh / lr, 0.95);
+    lobe.castShadow = true; lobe.receiveShadow = true; g.add(lobe);
+  }
   const A = new Builder(), mChip = worldMat("#f7dc92", { shine: 0 });
   for (let i = 0; i < 20; i++) {
-    const ang = (i / 20) * Math.PI * 2 + R() * 0.3, rr = r * (0.72 + 0.42 * R());
+    const ang = (i / 20) * Math.PI * 2 + R() * 0.3, rr = r * (0.76 + 0.38 * R());
     A.box(0.11 + 0.07 * R(), 0.025, 0.055, mChip, Math.cos(ang) * rr, 0.015, Math.sin(ang) * rr, 0.006, [R() * 0.4, R() * 3, R() * 0.4]);
   }
   g.add(A.done(false));
@@ -693,22 +695,31 @@ export function thermalArrow(color = "#ff5a2a", len = 1.0): THREE.Group {
   return g;
 }
 
-/** Painted 2D cutaway thermometer insert */
+/** Painted aged-brass & espresso wood thermometer instrument plaque (NO flat blue!). */
 export function thermometerCard(h = 1.6): THREE.Group {
   const c = document.createElement("canvas"); c.width = 256; c.height = 512;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#162d5c"; g.fillRect(0, 0, 256, 512);
-  g.strokeStyle = "#f2b92e"; g.lineWidth = 10; g.strokeRect(10, 10, 236, 492);
-  g.fillStyle = "#e6f5ff"; g.fillRect(72, 48, 54, 330); g.strokeStyle = "#2b1b18"; g.lineWidth = 8; g.strokeRect(72, 48, 54, 330);
-  g.fillStyle = "#ff4e32"; g.fillRect(82, 60, 34, 110);
-  g.fillStyle = "#2ad4f5"; g.fillRect(82, 220, 34, 160);
-  g.beginPath(); g.arc(99, 412, 50, 0, Math.PI * 2); g.fillStyle = "#2ad4f5"; g.fill(); g.stroke();
-  g.fillStyle = "#ffbe9a"; g.font = "900 32px Arial"; g.textAlign = "left";
+  const bg = g.createLinearGradient(0, 0, 256, 512);
+  bg.addColorStop(0, "#382c24"); bg.addColorStop(1, "#241c17");
+  g.fillStyle = bg; g.fillRect(0, 0, 256, 512);
+  g.strokeStyle = "#d9aa42"; g.lineWidth = 12; g.strokeRect(10, 10, 236, 492);
+  g.strokeStyle = "rgba(255,232,170,0.28)"; g.lineWidth = 3; g.strokeRect(22, 22, 212, 468);
+  g.fillStyle = "#f7eed8"; g.fillRect(72, 48, 54, 330); g.strokeStyle = "#2b1b18"; g.lineWidth = 8; g.strokeRect(72, 48, 54, 330);
+  // Graduated tick marks
+  g.fillStyle = "#3a2e26";
+  for (let ty = 72; ty <= 352; ty += 28) g.fillRect(108, ty, 16, 4);
+  g.fillStyle = "#e84a2d"; g.fillRect(82, 60, 34, 110);
+  g.fillStyle = "#29cde8"; g.fillRect(82, 220, 34, 160);
+  g.beginPath(); g.arc(99, 412, 50, 0, Math.PI * 2); g.fillStyle = "#29cde8"; g.fill(); g.stroke();
+  g.fillStyle = "#ffca94"; g.font = "900 32px Arial"; g.textAlign = "left";
   g.fillText("95°F", 142, 110);
-  g.fillStyle = "#7cf2ff";
+  g.fillStyle = "#8ff4ff";
   g.fillText("32°F", 142, 260);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const grp = new THREE.Group();
-  grp.add(new THREE.Mesh(new THREE.PlaneGeometry(h * 0.5, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })));
+  const backing = new THREE.Mesh(roundedBox(h * 0.54, h + 0.08, 0.08, 0.02), paintedWood({ base: "#4d3524", width: 0.14, len: 0, nails: false }));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(h * 0.5, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  face.position.z = 0.044;
+  grp.add(backing, face);
   return grp;
 }

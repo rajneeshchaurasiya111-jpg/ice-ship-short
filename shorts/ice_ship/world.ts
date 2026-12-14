@@ -53,8 +53,8 @@ export const mountIceWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
       const showSea = place === "boston" || place === "tropic_demo" || place === "equator" || place === "calcutta";
       sea.mesh.visible = showSea;
       if (showSea) {
-        // Keep sea cleanly BELOW dock piers so waves never clip through wooden planks (D1/D3 FIXED!)
-        sea.mesh.position.y = place === "boston" || place === "tropic_demo" ? -0.95 : place === "calcutta" ? -0.35 : 0;
+        // Sea shader draws at world y = 0 ± 0.43 m; boston, tropic_demo & calcutta piers are all raised to y = +1.25 (100% DRY!)
+        sea.mesh.position.y = 0;
         const px = PLACE_X[place];
         const rx = place === "equator" ? px : place === "calcutta" ? px - 0.4 : px - 4.2;
         const rz = place === "equator" ? 0 : place === "calcutta" ? -2.1 : -4.6;

@@ -22,9 +22,9 @@ export const PLACE_X: Record<PlaceKey, number> = {
 };
 
 export const PLACE_FLOOR_Y: Record<PlaceKey, number> = {
-  boston: 0,
+  boston: 1.25,
   street: 0,
-  tropic_demo: 0,
+  tropic_demo: 1.25,
   prison: 0,
   hold_build: 0,
   equator: 1.25,
@@ -89,13 +89,13 @@ export function camLocal(F: number): CamLocal {
   switch (sh.id) {
     case "S01_hook":
       return seg(f, [
-        // f0 hero low-angle wide framing: BOSTON + 180 TONS + TUSCANY + Hero + ice stack all cleanly inside frame!
-        { f: 0, pos: [-0.45, 1.32, 5.15], target: [0.65, 1.38, -0.85], fov: 88, roll: -0.6 },
-        // Scale jump < f40 onto hero & crystal ice stack!
-        { f: 38, pos: [0.15, 1.05, 2.55], target: [0.35, 0.92, -0.6], fov: 80, roll: -1.8 },
+        // f0 hero low-angle wide framing (pier raised +1.25 m DRY!): TUSCANY + BOSTON + 180 TONS + Hero + crew_blue ALL unclipped!
+        { f: 0, pos: [-0.45, 2.63, 5.55], target: [0.42, 2.65, -0.95], fov: 88, roll: -0.6 },
+        // Scale jump < f40 onto hero, crystal ice stack & full 180 TONS!
+        { f: 38, pos: [0.05, 2.30, 3.05], target: [0.45, 2.22, -0.55], fov: 80, roll: -1.6 },
         // Whip crane reveal across harbor cliff, lighthouse, & moored Tuscany!
-        { f: 82, pos: [-2.65, 2.15, 5.85], target: [0.15, 1.55, -1.65], fov: 92, roll: 0.8 },
-        { f: 123, pos: [-2.35, 2.12, 5.45], target: [0.45, 1.4, -1.4], fov: 89, roll: 0.2 },
+        { f: 82, pos: [-2.65, 3.40, 5.85], target: [0.15, 2.80, -1.65], fov: 92, roll: 0.8 },
+        { f: 123, pos: [-2.35, 3.37, 5.45], target: [0.45, 2.65, -1.4], fov: 89, roll: 0.2 },
       ]);
     case "S02_mock":
       return seg(f, [
@@ -109,11 +109,11 @@ export function camLocal(F: number): CamLocal {
       ]);
     case "S03_melt":
       return seg(f, [
-        // High angled top-down showcasing TROPICS island, palms & ice block!
-        { f: 269, pos: [-1.95, 3.25, 5.35], target: [0.25, 1.05, -0.8], fov: 88, roll: -1.2 },
+        // High angled top-down showcasing DRY TROPICS pier, palms & ice block above turquoise waves!
+        { f: 269, pos: [-1.95, 4.50, 5.35], target: [0.25, 2.30, -0.8], fov: 88, roll: -1.2 },
         // Dynamic low close push as cube melts into puddle beside grimacing Hero!
-        { f: 325, pos: [0.95, 1.42, 2.75], target: [-0.25, 0.85, -0.45], fov: 81, roll: 1.5 },
-        { f: 373, pos: [1.35, 1.15, 1.95], target: [-0.35, 0.78, -0.4], fov: 78, roll: 0.4 },
+        { f: 325, pos: [0.95, 2.67, 2.75], target: [-0.25, 2.10, -0.45], fov: 81, roll: 1.5 },
+        { f: 373, pos: [1.35, 2.40, 1.95], target: [-0.35, 2.03, -0.4], fov: 78, roll: 0.4 },
       ]);
     case "S04_prison":
       return seg(f, [
@@ -137,9 +137,9 @@ export function camLocal(F: number): CamLocal {
       ]);
     case "S08_stack":
       return seg(f, [
-        // Rhythmic curved tracking sweep along gleaming stacked crystal ice blocks in Boston!
-        { f: 788, pos: [-2.65, 1.38, 4.85], target: [0.55, 0.95, -0.65], fov: 88, roll: -1.5 },
-        { f: 864, pos: [0.85, 0.98, 2.85], target: [0.35, 0.85, -0.75], fov: 79, roll: 1.4 },
+        // Rhythmic curved tracking sweep along gleaming stacked crystal ice blocks on DRY Boston pier (+1.25 m)!
+        { f: 788, pos: [-2.65, 2.63, 4.85], target: [0.55, 2.20, -0.65], fov: 88, roll: -1.5 },
+        { f: 864, pos: [0.85, 2.23, 2.85], target: [0.35, 2.10, -0.75], fov: 79, roll: 1.4 },
       ]);
     case "S09_voyage":
       return seg(f, [
@@ -163,9 +163,9 @@ export function camLocal(F: number): CamLocal {
       ]);
     case "S15_q":
       return seg(f, [
-        // Crisp 3/4 reverse Dutch close-up on CAL_BOSS "O O" face (45° cut jump from S10_calcutta!).
-        { f: 1340, pos: [0.35, 2.30, 2.95], target: [-1.08, 2.26, 1.35], fov: 74, roll: 1.8 },
-        { f: 1378, pos: [0.10, 2.28, 2.45], target: [-1.08, 2.26, 1.35], fov: 70, roll: 0.6 },
+        // Low-angle 3/4 reverse Dutch close-up on CAL_BOSS looking UP toward teal colonnades & sky (clears buckets & drops OB%!)
+        { f: 1340, pos: [0.22, 2.12, 2.78], target: [-1.08, 2.34, 1.35], fov: 72, roll: 1.8 },
+        { f: 1378, pos: [0.04, 2.14, 2.38], target: [-1.08, 2.34, 1.35], fov: 68, roll: 0.6 },
       ]);
     case "S16_xray":
       return seg(f, [

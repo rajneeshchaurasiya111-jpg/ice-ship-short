@@ -58,25 +58,25 @@ export const PLACE_PRESETS: Record<PlaceKey, PlacePreset> = {
     sea: { near: "#0c85ab", far: "#26b3c7", crest: "#6de4e6", sky: "#3a98e6", horizon: "#b8e6f2", foam: "#ffffff", stroke: 1, sunGlint: 0.5, fog: "#c8e0f5", fogD: [120, 900], warm: 0.05 },
     character: { shadow: "#323f76", strength: 0.50, length: 1.35, color: "#fff4e6", ambient: "#b2c2e4" },
   },
-  /** 3. Tropical Dock Demo: bright azure + turquoise water + crisp sunny yellow-white key */
+  /** 3. Tropical Dock Demo: balanced crisp azure + turquoise water + sunny key (no washout!) */
   tropic_demo: {
     hdr: "sky/kloppenheim_06_puresky_2k.hdr",
-    sun: [0.35, 0.78, 0.52], strength: 3.6, fill: 1.45, warm: "#fff2d0", soft: 1.5,
-    skyCol: "#bae2ff", groundCol: "#e8dfc8", env: 0.30, bg: 1.0,
-    fog: [70, 260], fogColor: "#bfe8f2", shadow: "#2d5c9a",
-    skyTop: "#1f8ce6", horizon: "#c9f4ff", halo: 0.9, nightMix: 0,
-    sea: { near: "#0599b5", far: "#1bc9d1", crest: "#7ef5ed", sky: "#2aa0ec", horizon: "#a8eff5", foam: "#ffffff", stroke: 1, sunGlint: 0.85, fog: "#bfe8f2", fogD: [140, 1000], warm: 0.14 },
-    character: { shadow: "#25497e", strength: 0.52, length: 1.15, color: "#fff6e0", ambient: "#a8cceb" },
+    sun: [0.35, 0.72, 0.56], strength: 3.0, fill: 1.15, warm: "#fff0c8", soft: 1.5,
+    skyCol: "#a8d6ff", groundCol: "#d8cbb0", env: 0.28, bg: 1.0,
+    fog: [70, 260], fogColor: "#b4e0ec", shadow: "#254e8a",
+    skyTop: "#146fd1", horizon: "#b8eaf8", halo: 0.85, nightMix: 0,
+    sea: { near: "#0582a0", far: "#19b0c2", crest: "#70eaf0", sky: "#218ee0", horizon: "#9ae3f2", foam: "#ffffff", stroke: 1, sunGlint: 0.8, fog: "#b4e0ec", fogD: [140, 1000], warm: 0.14 },
+    character: { shadow: "#224374", strength: 0.56, length: 1.15, color: "#fff6e0", ambient: "#9ec2e2" },
   },
-  /** 4. Debtors' Prison: slate-blue bright night ambient (NO black!) + warm lantern pool */
+  /** 4. Debtors' Prison: balanced slate-blue night ambient (NO black, NOT flat!) + warm amber lanterns */
   prison: {
     hdr: "sky/rogland_moonlit_night_2k.hdr",
-    sun: [-0.65, 0.48, 0.58], strength: 1.55, fill: 1.25, warm: "#8cb0ff", soft: 2.0,
-    skyCol: "#4f78d8", groundCol: "#2d437a", env: 0.30, bg: 0.55,
-    fog: [18, 95], fogColor: "#2e4b8a", shadow: "#1b2852",
-    skyTop: "#1b3178", horizon: "#4970c4", halo: 0, nightMix: 0.88,
-    sea: { near: "#16468a", far: "#2358a8", crest: "#4c88d8", sky: "#3566c4", horizon: "#5c8ee0", foam: "#d6e6ff", stroke: 0.7, sunGlint: 0.6, fog: "#2e4b8a", fogD: [120, 800], warm: 0 },
-    character: { shadow: "#162248", strength: 0.50, length: 1.0, color: "#d6e2ff", ambient: "#8ba0d8" },
+    sun: [-0.62, 0.52, 0.62], strength: 1.95, fill: 1.65, warm: "#adc6ff", soft: 2.0,
+    skyCol: "#8ba6dc", groundCol: "#705d4e", env: 0.44, bg: 0.65,
+    fog: [22, 100], fogColor: "#384e7d", shadow: "#25345c",
+    skyTop: "#243b84", horizon: "#5c80c8", halo: 0, nightMix: 0.72,
+    sea: { near: "#16468a", far: "#2358a8", crest: "#4c88d8", sky: "#3566c4", horizon: "#5c8ee0", foam: "#d6e6ff", stroke: 0.7, sunGlint: 0.6, fog: "#384e7d", fogD: [120, 800], warm: 0 },
+    character: { shadow: "#1f2b52", strength: 0.46, length: 1.0, color: "#e6eeff", ambient: "#b2bdd4" },
   },
   /** 5. Ship Hold Construction: balanced warm lantern wood + cool blue sky shaft overhead */
   hold_build: {
@@ -108,15 +108,15 @@ export const PLACE_PRESETS: Record<PlaceKey, PlacePreset> = {
     sea: { near: "#0c8f9e", far: "#22b8bc", crest: "#7cf0e6", sky: "#46a2eb", horizon: "#d4eef4", foam: "#ffffff", stroke: 0.95, sunGlint: 0.72, fog: "#d6eef6", fogD: [160, 1000], warm: 0.16 },
     character: { shadow: "#2d4375", strength: 0.52, length: 1.3, color: "#fff5e0", ambient: "#b4c8e6" },
   },
-  /** 8. Cutaway X-Ray Hold: crisp clean royal-slate blueprint sky, high readability for red-vs-cyan heat flow */
+  /** 8. Cutaway X-Ray Shipwright's Workshop: NO BLUE! Rich weathered charcoal-walnut timber hold + warm lantern depth */
   xray: {
-    hdr: "sky/rogland_moonlit_night_2k.hdr",
-    sun: [0.45, 0.72, 0.52], strength: 2.9, fill: 1.65, warm: "#fff9ef", soft: 1.8,
-    skyCol: "#99c0ff", groundCol: "#4468a8", env: 0.32, bg: 0.35,
-    fog: [40, 180], fogColor: "#24498a", shadow: "#1b3164",
-    skyTop: "#1a3c82", horizon: "#3c6ec2", halo: 0, nightMix: 0.75,
-    sea: { near: "#16468a", far: "#2358a8", crest: "#4c88d8", sky: "#3566c4", horizon: "#5c8ee0", foam: "#d6e6ff", stroke: 0.4, sunGlint: 0.2, fog: "#24498a", fogD: [80, 600], warm: 0 },
-    character: { shadow: "#192d5c", strength: 0.45, length: 1.0, color: "#f6faff", ambient: "#9db8e6" },
+    hdr: "sky/spruit_sunrise_2k.hdr",
+    sun: [0.42, 0.66, 0.62], strength: 2.85, fill: 1.55, warm: "#fff0d6", soft: 1.8,
+    skyCol: "#d4ccc2", groundCol: "#635548", env: 0.30, bg: 0.10,
+    fog: [24, 110], fogColor: "#2e2a26", shadow: "#231f1b",
+    skyTop: "#24201d", horizon: "#4a433d", halo: 0, nightMix: 0.12,
+    sea: { near: "#16468a", far: "#2358a8", crest: "#4c88d8", sky: "#3566c4", horizon: "#5c8ee0", foam: "#d6e6ff", stroke: 0.4, sunGlint: 0.2, fog: "#2e2a26", fogD: [80, 600], warm: 0 },
+    character: { shadow: "#241d18", strength: 0.48, length: 1.0, color: "#fff7ea", ambient: "#cfc6bc" },
   },
 };
 

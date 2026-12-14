@@ -11,7 +11,7 @@ import {
   iceBlock, signBoard, newspaperCard, routeMapCard, sawdustMound,
   woodenCrate, woodenBucket, palmTree, winterPine, seagull,
   thermalArrow, thermometerCard, brickTexture, sawdustRichTex,
-  roofTileTex, plasterTex, blueprintTex, detailedStorefront,
+  roofTileTex, plasterTex, detailedStorefront,
   colonialWarehouse, framedDoor, buntingLine, cloudBank, distantIsland,
 } from "./props_ice";
 import type { PlaceKey } from "./lights_ice";
@@ -99,9 +99,11 @@ export function buildAllSets(root: THREE.Group): IceSets {
   // ==================== 1. BOSTON WINTER HARBOR (x = 0) ====================
   {
     const G = mk("boston"), A = new Builder();
-    // Raised sturdy timber pier (sea sits cleanly at y = -0.85 in world.ts -> D1 FIXED 100%!)
+    // Raise pier group to y = +1.25 (kit/sea.ts shader ignores mesh.position.y and locks waves at world y = 0 ± 0.43 m!)
+    G.position.y = 1.25;
+    // Sturdy dry timber pier cleanly above ocean waves
     A.box(18, 0.32, 11, mDeck, 0, -0.16, 0, 0.02);
-    for (let x = -8; x <= 8; x += 2.6) for (const z of [-5.0, 5.0]) A.cyl(0.24, 2.5, mDarkWood, x, -1.35, z, [0, 0, 0], 10);
+    for (let x = -8; x <= 8; x += 2.6) for (const z of [-5.0, 5.0]) A.cyl(0.24, 4.2, mDarkWood, x, -2.2, z, [0, 0, 0], 10);
     // Snow banks on far ridge + shimmering frozen pond
     A.box(34, 0.65, 18, mSnow, 0, -0.25, -14.5, 0.10);
     A.box(16, 0.08, 8.5, mWaterPond, -4.5, 0.08, -10.5, 0.02);
@@ -142,8 +144,8 @@ export function buildAllSets(root: THREE.Group): IceSets {
     hull.position.set(-4.2, 0.65, -4.6); hull.castShadow = true; hull.receiveShadow = true; G.add(hull);
     const rail = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.18, 0.22), mDeck);
     rail.position.set(-4.2, 1.78, -3.02); G.add(rail);
-    const hullSign = signBoard("TUSCANY", { w: 2.0, h: 0.48, bg: "#1c2e54", border: "#f2b92e" });
-    hullSign.position.set(-3.1, 1.15, -2.94); G.add(hullSign);
+    const hullSign = signBoard("TUSCANY", { w: 1.95, h: 0.46, bg: "#1c2e54", border: "#f2b92e" });
+    hullSign.position.set(-2.15, 1.15, -2.94); G.add(hullSign);
 
     // Big gleaming stacked ice blocks (hero block unobstructed!)
     for (const [ix, iy, iz, w, h, d, sd] of [
@@ -158,14 +160,14 @@ export function buildAllSets(root: THREE.Group): IceSets {
     }
     // Sawdust mound shifted cleanly left-back (D2 FIXED — never covers Hero's feet!)
     const sdM = sawdustMound(0.92, 0.52, 1); sdM.position.set(-2.35, 0, -0.45); G.add(sdM);
-    const cr1 = woodenCrate(0.84, 0.72, 0.84); cr1.position.set(1.65, 0, 0.35); cr1.rotation.y = -0.35; G.add(cr1);
+    const cr1 = woodenCrate(0.84, 0.72, 0.84); cr1.position.set(2.25, 0, 0.25); cr1.rotation.y = -0.3; G.add(cr1);
     const R = new Ropes(); R.coil([-2.1, 0, 1.9], 0.40, 6, 0.022); G.add(R.mesh(ropeMat("#c9a46a")));
 
-    // Signs positioned cleanly INSIDE f0 9:16 frame (D2 FIXED!)
+    // Signs positioned cleanly INSIDE f0 9:16 frame & clear of crew_blue!
     const s1 = signBoard("BOSTON", { w: 2.35, h: 0.62, bg: "#1c3663", border: "#f2b92e", sub: "ICE HARBOR" });
     s1.position.set(1.55, 3.35, -1.46); G.add(s1);
-    const s2 = signBoard("180 TONS", { w: 1.32, h: 0.42, bg: "#14537a", border: "#8ee7ff" });
-    s2.position.set(1.55, 0.96, 0.68); s2.rotation.y = -0.25; G.add(s2);
+    const s2 = signBoard("180 TONS", { w: 1.24, h: 0.40, bg: "#14537a", border: "#8ee7ff" });
+    s2.position.set(2.22, 0.88, 0.68); s2.rotation.y = -0.22; G.add(s2);
     G.add(buntingLine([-2.5, 3.2, -3.0], [1.4, 3.7, -1.6], 0.45));
 
     addGull(G, [-2, 6.2, -4], 5.5, 0.65, 0.0);
@@ -176,7 +178,7 @@ export function buildAllSets(root: THREE.Group): IceSets {
   // ==================== 2. NEWSPAPER STREET (x = 200) ====================
   {
     const G = mk("street"), A = new Builder();
-    const stone = makeCanvasTile("#8898b0", "#4f5b70", 8, 8, 2);
+    const stone = makeCanvasTile("#8a95a8", "#6f7a8c", 10, 10, 2);
     const floor = new THREE.Mesh(new THREE.BoxGeometry(24, 0.2, 18), worldMat("#ffffff", { shine: 0.06, map: stone }));
     floor.position.y = -0.1; floor.receiveShadow = true; G.add(floor);
     A.box(24, 0.18, 4.2, worldMat("#d2dae6", { shine: 0.04 }), 0, 0.09, -3.6, 0.02);
@@ -216,8 +218,8 @@ export function buildAllSets(root: THREE.Group): IceSets {
     const cr = woodenCrate(0.82, 0.7, 0.82, "#2f6b9a"); cr.position.set(-2.25, 0, -1.8); G.add(cr);
     addGull(G, [0, 7.2, -3], 6.0, 0.55, 1.4);
   }
-  const paperInsert = newspaperCard(0.88, 1.1);
-  paperInsert.position.set(PLACE_X.street + 0.0, 1.48, 1.25); // D9 FIXED — lower & clean framing!
+  const paperInsert = newspaperCard(0.86, 1.08);
+  paperInsert.position.set(PLACE_X.street + 0.24, 1.48, 1.25); // Clean margin off left edge!
   root.add(paperInsert);
 
   // ==================== 3. TROPICAL DOCK DEMO (x = 400) ====================
@@ -225,9 +227,10 @@ export function buildAllSets(root: THREE.Group): IceSets {
   const demoPuddle = new THREE.Mesh(new THREE.CircleGeometry(1.18, 32), worldMat("#45c8f0", { shine: 0.72 }));
   {
     const G = mk("tropic_demo"), A = new Builder();
-    // High dry timber pier above sea (y = -0.85 -> D1/D3 FIXED 100%!)
+    // Raise pier group to y = +1.25 so deck is 100% DRY above sea waves (y = 0 ± 0.43 m)!
+    G.position.y = 1.25;
     A.box(15, 0.30, 9.0, mDeck, 0, -0.15, 0, 0.02);
-    for (let x = -6.5; x <= 6.5; x += 2.6) for (const z of [-4.2, 4.2]) A.cyl(0.22, 2.5, mDarkWood, x, -1.35, z, [0, 0, 0], 10);
+    for (let x = -6.5; x <= 6.5; x += 2.6) for (const z of [-4.2, 4.2]) A.cyl(0.22, 4.2, mDarkWood, x, -2.2, z, [0, 0, 0], 10);
     // Warm crate pedestal for melting ice cube
     A.box(1.55, 0.58, 1.45, paintedWood({ base: "#c88e46", width: 0.18, len: 0 }), 0, 0.29, -0.4, 0.02);
     // Sandy beach bar + wooden dock shack behind right (rich depth!)
@@ -261,8 +264,8 @@ export function buildAllSets(root: THREE.Group): IceSets {
   const prisonLantern2 = lantern(true);
   {
     const G = mk("prison"), A = new Builder();
-    const mStone = worldMat("#ffffff", { shine: 0, map: makeCanvasTile("#546fa8", "#2d3f6e", 5, 4, 7) });
-    const mFloor = worldMat("#ffffff", { shine: 0.04, map: makeCanvasTile("#6e656c", "#2d385c", 6, 6, 8) }); // subtle warm stone counterpoint!
+    const mStone = worldMat("#ffffff", { shine: 0, map: makeCanvasTile("#6379ad", "#384a78", 5, 4, 7) });
+    const mFloor = worldMat("#ffffff", { shine: 0.04, map: makeCanvasTile("#8a7b78", "#4d4c63", 6, 6, 8) }); // warm stone counterpoint lifts L90-50 & drops BV!
     // Closed room + timber ceiling beams
     A.box(10.5, 0.25, 10.5, mFloor, 0, -0.125, 0, 0);
     A.box(10.5, 0.25, 10.5, mStone, 0, 5.0, 0, 0);
@@ -271,17 +274,17 @@ export function buildAllSets(root: THREE.Group): IceSets {
     A.box(0.35, 5.2, 10.5, mStone, -4.6, 2.5, 0, 0);
     A.box(0.35, 5.2, 10.5, mStone, 4.6, 2.5, 0, 0);
     A.box(10.5, 5.2, 0.35, mStone, 0, 2.5, 4.6, 0);
-    // Warm timber wainscoting along back/side walls (breaks 98% BV -> D4 FIXED!)
-    A.box(9.2, 0.82, 0.14, paintedWood({ base: "#8b5832", width: 0.18, len: 0, nails: false }), 0, 0.41, -4.16, 0.02);
-    // Moonlit arched window recess on back wall
-    A.box(2.0, 1.4, 0.12, new THREE.MeshBasicMaterial({ color: "#98c2ff", toneMapped: false }), -1.5, 3.15, -4.18, 0.01);
+    // Warm timber wainscoting along back/side walls (breaks 86% BV!)
+    A.box(9.2, 1.05, 0.14, paintedWood({ base: "#a16e45", width: 0.18, len: 0, nails: false }), 0, 0.525, -4.16, 0.02);
+    // Moonlit window recess with subtle sill frame on back wall
+    A.box(2.0, 1.4, 0.12, new THREE.MeshBasicMaterial({ color: "#b2d0ff", toneMapped: false }), -1.5, 3.15, -4.18, 0.01);
+    A.box(2.26, 0.14, 0.24, worldMat("#455070", { shine: 0 }), -1.5, 2.42, -4.10, 0.02);
     for (let i = -2; i <= 2; i++) A.cyl(0.032, 1.48, mIron, -1.5 + i * 0.36, 3.15, -4.08, [0, 0, 0], 8);
-    // Foreground iron cell bars WITH CLEAR WIDE VIEW WINDOW straight onto Hero & Guard (D4 FIXED!)
-    for (const bx of [-3.4, -2.85, -2.3, -1.75, 1.05, 1.65, 2.25, 2.85, 3.45]) {
+    // Foreground iron cell bars flanking sides cleanly (NO bottom horizontal bar blocking frame!)
+    for (const bx of [-3.4, -2.85, -2.3, -1.75, 1.65, 2.25, 2.85, 3.45]) {
       A.cyl(0.038, 5.0, mIron, bx, 2.5, 1.35, [0, 0, 0], 8);
     }
-    A.box(8.2, 0.12, 0.14, mIron, 0, 0.45, 1.35, 0.01);
-    A.box(8.2, 0.12, 0.14, mIron, 0, 2.85, 1.35, 0.01);
+    A.box(8.2, 0.12, 0.14, mIron, 0, 3.05, 1.35, 0.01);
     // Wooden bench at 0.30 * character height (~0.50 m) + warm crate + stool
     A.box(1.9, 0.08, 0.56, mTimber, 0.15, 0.46, -1.65, 0.02);
     for (const sx of [-0.75, 0.75]) A.box(0.12, 0.44, 0.46, mDarkWood, 0.15 + sx, 0.22, -1.65, 0.01);
@@ -383,9 +386,9 @@ export function buildAllSets(root: THREE.Group): IceSets {
     const islR = distantIsland(15, 6.4, 21, true, false); islR.position.set(20, -0.4, -30); G.add(islR);
     G.add(cloudBank(-10, 11.5, -28, 1.6, "#ffe4c8"), cloudBank(9, 13.5, -34, 1.9, "#ffd8bc"), cloudBank(0, 15.5, -40, 2.2, "#ffe9d4"));
 
-    // Route map cleanly high in upper-sky third so NEVER hides ship or characters (D6 FIXED!)
-    seaMap.position.set(-0.2, 7.6, -2.5);
-    seaMap.scale.setScalar(0.95);
+    // Route map cleanly IN FRONT of upper mast/jib at z = 3.2 so 100% readable & unclipped!
+    seaMap.position.set(0.35, 7.6, 3.2);
+    seaMap.scale.setScalar(1.32);
     seaMap.visible = false; G.add(seaMap);
 
     addGull(G, [0, 8.8, -2], 7.0, 0.58, 0.5);
@@ -469,14 +472,14 @@ export function buildAllSets(root: THREE.Group): IceSets {
     tonsSign.position.set(0.0, 2.08, 0.28); calIceStack.add(tonsSign);
     calIceStack.position.set(1.0, 1.55, -1.25); G.add(calIceStack);
 
-    // Stylized crystalline frost burst ring + sharp shards (S14 BIG EXAGGERATION)
-    calFrostBurst.position.set(1.0, 2.45, -1.15);
+    // Stylized crystalline frost burst ring framing 100 TONS cleanly (clear of CALCUTTA DOCK sign!)
+    calFrostBurst.position.set(1.0, 2.18, -1.15);
     const mShard = new THREE.MeshBasicMaterial({ color: "#b6f6ff", toneMapped: false, transparent: true, opacity: 0.9 });
     for (let i = 0; i < 16; i++) {
       const ang = (i / 16) * Math.PI * 2;
-      const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), mShard);
-      sh.scale.set(0.55, 2.2, 0.55);
-      sh.position.set(Math.cos(ang) * 1.45, Math.sin(ang) * 1.0 + 0.3, Math.sin(ang * 2) * 0.4);
+      const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), mShard);
+      sh.scale.set(0.55, 1.55, 0.55);
+      sh.position.set(Math.cos(ang) * 1.12, Math.sin(ang) * 0.65 + 0.12, Math.sin(ang * 2) * 0.32);
       sh.rotation.z = ang - Math.PI / 2;
       calFrostBurst.add(sh);
     }
@@ -493,8 +496,8 @@ export function buildAllSets(root: THREE.Group): IceSets {
     }
     G.add(calSteam);
 
-    // Clearly visible foreground empty wooden buckets & crates! (D7 FIXED!)
-    for (const [bx, bz] of [[-0.55, 1.85], [0.45, 2.05], [1.95, 2.25]]) {
+    // Clearly visible foreground empty wooden buckets shifted clear of cal_boss!
+    for (const [bx, bz] of [[0.0, 1.92], [1.05, 2.15], [2.25, 2.25]]) {
       const bk = woodenBucket(); bk.position.set(bx, 1.25, bz); G.add(bk);
     }
     const dc = woodenCrate(0.85, 0.72, 0.82, "#2f6b9a"); dc.position.set(-2.9, 1.25, 2.4); G.add(dc);
@@ -503,31 +506,97 @@ export function buildAllSets(root: THREE.Group): IceSets {
     addGull(G, [3.5, 6.8, -5], 5.5, 0.68, 3.4);
   }
 
-  // ==================== 8. CUTAWAY X-RAY HOLD (x = 1400) ====================
+  // ==================== 8. REALISTIC 3D SHIPWRIGHT'S CUTAWAY HOLD (x = 1400 — ZERO BLUE, ZERO FLAT GRID!) ====================
   const xrayHeatArrows: THREE.Group[] = [];
   const xrayBubbles: THREE.Mesh[] = [];
-  const xraySingleCube = iceBlock(0.75, 0.72, 0.72, 50, 0.22);
+  const xraySingleCube = iceBlock(0.70, 0.66, 0.66, 50, 0.26);
   {
     const G = mk("xray"), A = new Builder();
-    // Crisp technical blueprint drafting backdrop with frame ribs (D8 FIXED — zero flat blank wall!)
-    const mBack = worldMat("#ffffff", { shine: 0.02, map: blueprintTex() });
-    const mFloor = worldMat("#1e4386", { shine: 0.04 });
-    A.box(18, 0.2, 11, mFloor, 0, -0.1, 0, 0);
-    A.box(18, 10, 0.3, mBack, 0, 4.9, -3.5, 0);
-    // Double wooden walls cross-section + cutaway structural hull beams top & bottom
-    A.box(6.0, 0.34, 2.4, mDarkWood, -0.1, 3.92, -0.5, 0.02);
-    A.box(6.0, 0.34, 2.4, mDarkWood, -0.1, -0.02, -0.5, 0.02);
-    A.box(0.32, 3.8, 2.2, paintedWood({ base: "#7d4d27", width: 0.24, len: 0 }), -1.9, 1.9, -0.5, 0.02);
-    A.box(0.28, 3.8, 2.2, paintedWood({ base: "#be8c52", width: 0.22, len: 0 }), -0.35, 1.9, -0.5, 0.02);
-    // Fibrous golden sawdust texture filling exact 18-inch gap! (D8 FIXED!)
+    // Neutral weathered charcoal-walnut & espresso shipwright workshop (28m x 22m x 16m — ZERO sky strips, ZERO blue!)
+    const mPlankBack = paintedWood({ base: "#4f4742", width: 0.30, len: 2.8, grain: 1.15, variation: 0.14 });
+    const mRib = paintedWood({ base: "#3a312b", width: 0.22, len: 0, grain: 1.0, nails: false });
+    const mFloorOak = paintedWood({ base: "#615144", width: 0.26, len: 2.4, grain: 1.05, variation: 0.11 });
+    const mDado = worldMat("#ffffff", { shine: 0.04, map: makeCanvasTile("#5e5854", "#3b3532", 8, 2, 11) });
+    const mBracket = paintedMetal("#403e3e", { rough: 0.42, metal: 0.55 });
+    const mBrass = paintedMetal("#d4a13c", { rough: 0.30, metal: 0.65 });
+
+    // Full enclosed timber floor extending forward past camera bottom + massive back wall + angled side walls
+    A.box(28, 0.24, 18, mFloorOak, 0, -0.12, 2.5, 0);
+    A.box(28, 22, 0.35, mPlankBack, 0, 10.5, -4.4, 0);
+    A.box(0.4, 22, 18, mPlankBack, -10.5, 10.5, 2.5, 0);
+    A.box(0.4, 22, 18, mPlankBack, 10.5, 10.5, 2.5, 0);
+    A.box(28, 0.4, 18, mRib, 0, 19.5, 2.5, 0);
+
+    // Lower stone dado wainscot + molding cap along rear wall
+    A.box(26, 1.35, 0.24, mDado, 0, 0.675, -4.18, 0.02);
+    A.box(26, 0.16, 0.34, mRib, 0, 1.38, -4.14, 0.02);
+
+    // Deep vertical structural ship-hull oak ribs + iron bolted brackets (real 3D parallax!)
+    for (let rx = -9.6; rx <= 9.6; rx += 2.4) {
+      A.box(0.44, 19, 0.58, mRib, rx, 9.5, -4.02, 0.03);
+      A.box(0.54, 0.28, 0.64, mBracket, rx, 3.85, -3.98, 0.02);
+      A.box(0.54, 0.28, 0.64, mBracket, rx, 6.4, -3.98, 0.02);
+    }
+    // Heavy overhead deck rafters + angled knee braces casting warm depth shadows
+    for (const ry of [6.5, 9.6, 12.6]) {
+      A.box(26, 0.46, 0.68, mRib, 0, ry, -3.72, 0.03);
+      for (const kx of [-6.0, -1.2, 3.6, 7.2]) {
+        A.box(1.3, 0.26, 0.38, mRib, kx, ry - 0.62, -3.78, 0.02, [0, 0, 0.65]);
+      }
+    }
+    // Warm sunlit arched workshop transom window high right-back (adds natural depth counterpoint!)
+    A.box(2.8, 1.75, 0.14, new THREE.MeshBasicMaterial({ color: "#e8cfa6", toneMapped: false }), 5.2, 7.6, -4.18, 0.02);
+    A.box(3.1, 0.18, 0.28, mRib, 5.2, 6.7, -4.1, 0.02);
+    A.box(3.1, 0.18, 0.28, mRib, 5.2, 8.5, -4.1, 0.02);
+    for (const wx of [4.3, 5.2, 6.1]) A.box(0.09, 1.78, 0.2, mRib, wx, 7.6, -4.1, 0.01);
+
+    // Double wooden walls cross-section + cutaway heavy oak beams & iron corner straps
+    A.box(6.2, 0.38, 2.45, mDarkWood, -0.05, 3.92, -0.5, 0.02);
+    A.box(6.2, 0.38, 2.45, mDarkWood, -0.05, -0.02, -0.5, 0.02);
+    A.box(0.36, 3.8, 2.25, paintedWood({ base: "#7d4f2c", width: 0.24, len: 0 }), -1.9, 1.9, -0.5, 0.02);
+    A.box(0.30, 3.8, 2.25, paintedWood({ base: "#be8f58", width: 0.22, len: 0 }), -0.35, 1.9, -0.5, 0.02);
+    // Brass/iron corner plates & rivets along double wall cutaway edge
+    for (const by of [0.35, 1.9, 3.45]) {
+      A.box(0.42, 0.16, 0.08, mBracket, -1.9, by, 0.65, 0.01);
+      A.box(0.36, 0.16, 0.08, mBracket, -0.35, by, 0.65, 0.01);
+      A.ball(0.04, mBrass, -1.9, by, 0.70);
+      A.ball(0.04, mBrass, -0.35, by, 0.70);
+    }
+    // Fibrous golden sawdust texture filling exact 18-inch gap!
     A.box(1.24, 3.7, 2.05, worldMat("#ffffff", { shine: 0, map: sawdustRichTex([1, 3]) }), -1.12, 1.85, -0.52, 0.02);
-    // Blazing sun disc outside left
-    const sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.9, 32),
-      new THREE.MeshBasicMaterial({ color: "#ffbd42", toneMapped: false })
-    );
-    sunDisc.position.set(-3.85, 2.85, -0.6); G.add(sunDisc);
+
+    // Small wooden display pedestal stool for single exposed comparison cube (NO floating cube!)
+    A.box(0.96, 0.10, 0.96, mTimber, 3.25, 0.68, -0.45, 0.02);
+    for (const [lx, lz] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) {
+      A.box(0.10, 0.68, 0.10, mDarkWood, 3.25 + lx, 0.34, -0.45 + lz, 0.01);
+    }
+    // Workshop shelf behind right & side sawdust-sack bench props
+    A.box(2.4, 0.14, 0.72, mDarkWood, -5.8, 1.45, -3.55, 0.02);
+    A.box(2.4, 0.14, 0.72, mDarkWood, 5.8, 1.45, -3.55, 0.02);
     G.add(A.done(true));
+
+    // Background 3D barrels, crates, burlap sawdust mounds, & coiled rope for realistic hold depth!
+    const bgB1 = deckBarrel(0.96, "#8c5c34"); bgB1.position.set(-5.2, 0, -2.5); G.add(bgB1);
+    const bgB2 = deckBarrel(0.86, "#754c2b"); bgB2.position.set(-6.1, 0, -2.2); G.add(bgB2);
+    const bgCr = woodenCrate(0.92, 0.80, 0.92, "#9a6c3e"); bgCr.position.set(5.4, 0, -2.4); bgCr.rotation.y = -0.25; G.add(bgCr);
+    const bgSd = sawdustMound(1.15, 0.56, 17); bgSd.position.set(-4.3, 0, -3.1); G.add(bgSd);
+    const R = new Ropes(); R.coil([4.4, 0, -1.9], 0.42, 6, 0.022); G.add(R.mesh(ropeMat("#c49e62")));
+
+    // Three real hanging warm amber oil lanterns creating rich depth pools across rear beams!
+    for (const [lx, ly, lz, lk] of [[-4.8, 5.2, -3.1, 1.35], [0.2, 5.6, -3.0, 1.2], [4.6, 5.2, -3.1, 1.35]] as const) {
+      const xl = lantern(true); xl.position.set(lx, ly, lz); xl.light(lk); G.add(xl);
+    }
+
+    // Layered glowing radiant tropical heat source outside left (replaces flat yellow circle!)
+    const sunGrp = new THREE.Group();
+    sunGrp.position.set(-3.95, 2.75, -0.55);
+    sunGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 20), new THREE.MeshBasicMaterial({ color: "#ffd86e", toneMapped: false })));
+    sunGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.88, 24, 20), new THREE.MeshBasicMaterial({ color: "#ff8c2e", toneMapped: false, transparent: true, opacity: 0.34, depthWrite: false })));
+    for (const rad of [1.08, 1.34]) {
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.032, 8, 28, Math.PI * 0.85), new THREE.MeshBasicMaterial({ color: "#ffaa44", toneMapped: false, transparent: true, opacity: 0.68 }));
+      arc.rotation.z = -Math.PI * 0.42; sunGrp.add(arc);
+    }
+    G.add(sunGrp);
 
     // Tightly stacked crystal ice masonry wall on right
     for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
@@ -545,8 +614,8 @@ export function buildAllSets(root: THREE.Group): IceSets {
       G.add(cm);
     }
     // Glowing rimmed cyan translucent STILL AIR pockets!
-    const mAir = new THREE.MeshBasicMaterial({ color: "#76f2ff", toneMapped: false, transparent: true, opacity: 0.78 });
-    const mRing = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, transparent: true, opacity: 0.55 });
+    const mAir = new THREE.MeshBasicMaterial({ color: "#76f2ff", toneMapped: false, transparent: true, opacity: 0.82 });
+    const mRing = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, transparent: true, opacity: 0.62 });
     const gAir = new THREE.SphereGeometry(0.088, 12, 10);
     const gRim = new THREE.TorusGeometry(0.092, 0.015, 6, 16);
     for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) {
@@ -556,23 +625,24 @@ export function buildAllSets(root: THREE.Group): IceSets {
       const rg = new THREE.Mesh(gRim, mRing); rg.position.set(bx, by, 0.565);
       G.add(bb, rg); xrayBubbles.push(bb);
     }
-    // Red-orange heat arrows coming from sun -> stopping at sawdust wall
+    // Red-orange heat arrows coming from radiant heat source -> stopping at sawdust wall
     for (let i = 0; i < 4; i++) {
       const ar = thermalArrow("#ff5c2e", 1.1);
       ar.position.set(-3.55, 0.85 + i * 0.75, 0.1);
       G.add(ar); xrayHeatArrows.push(ar);
     }
-    // Comparison single exposed cube top-right
-    xraySingleCube.position.set(2.95, 2.75, -0.4); G.add(xraySingleCube);
-    // All labels pulled neatly inside margins & clear of wall clipping! (D8 FIXED!)
-    const l1 = signBoard("18 IN SAWDUST", { w: 2.0, h: 0.46, bg: "#7a4f16", border: "#ffd766" });
-    l1.position.set(-1.12, 4.42, 0.25); G.add(l1);
-    const l2 = signBoard("STILL AIR", { w: 1.5, h: 0.40, bg: "#0d5b82", border: "#7ef2ff" });
+    // Single exposed comparison cube seated cleanly atop its wooden pedestal!
+    xraySingleCube.position.set(3.25, 0.73 + 0.33, -0.45); G.add(xraySingleCube);
+    // Brass-and-espresso workshop plaques (warm, cohesive, zero flat blue!)
+    const l1 = signBoard("18 IN SAWDUST", { w: 2.05, h: 0.48, bg: "#4a331d", border: "#f2c14a" });
+    l1.position.set(-1.12, 4.46, 0.25); G.add(l1);
+    const l2 = signBoard("STILL AIR", { w: 1.5, h: 0.40, bg: "#1c4a52", border: "#8af4ff" });
     l2.position.set(-1.12, 1.95, 0.76); G.add(l2);
-    const l3 = signBoard("TIGHT ICE WALL", { w: 2.05, h: 0.44, bg: "#0e5c8a", border: "#9cf4ff" });
+    const l3 = signBoard("TIGHT ICE WALL", { w: 2.05, h: 0.44, bg: "#2b383d", border: "#9ef4ff" });
     l3.position.set(1.05, 3.05, 0.18); G.add(l3);
-    const therm = thermometerCard(1.65);
-    therm.position.set(2.95, 1.15, 0.15); G.add(therm);
+    // Brass-and-espresso thermometer mounted high & clearly above Hero's head!
+    const therm = thermometerCard(1.55);
+    therm.position.set(3.25, 2.75, -0.35); G.add(therm);
   }
 
   return {
@@ -606,7 +676,7 @@ export function buildAllSets(root: THREE.Group): IceSets {
         seaShip.g.position.y = Math.sin(t * 1.1) * 0.16 - 0.04;
         seaShip.update(t, sun, sunCol, cam);
         seaMap.visible = anim.mapShow > 0.05;
-        seaMap.scale.setScalar(0.88 + 0.08 * anim.mapShow);
+        seaMap.scale.setScalar(1.18 + 0.16 * anim.mapShow);
       }
       if (place === "calcutta") {
         calShip.g.rotation.set(Math.sin(t * 0.9) * 0.012, 0, Math.sin(t * 0.8) * 0.014, "YXZ");

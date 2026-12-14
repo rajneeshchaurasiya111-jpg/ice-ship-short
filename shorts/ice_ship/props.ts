@@ -48,16 +48,33 @@ export const deckBarrel = (H = BARREL.height, tint = "#cc8c40") => {
   return shadowed(g);
 };
 
-/** the ship's own flag, drawn on a W×H canvas: a black cloth with a round skull (round eye sockets and a crooked toothy grin) over two crossed bones.
- *  An invented design: replace it with your own crew's emblem. */
-export const paintFlag = (g: CanvasRenderingContext2D, W: number, H: number) => { g.save(); g.scale(W / 512, H / 340); { const W = 512, H = 340;
-  const INK = "#17151b", BONE = "#f4efe2", cx = W / 2, cy = H * 0.52, R = 78; g.lineCap = "round"; g.lineJoin = "round";
-  g.fillStyle = "#211f27"; g.fillRect(0, 0, W, H); g.strokeStyle = "#3a3742"; g.lineWidth = 6; g.strokeRect(9, 9, W - 18, H - 18);
-  for (const s of [-1, 1]) { const x0 = cx - s * 150, y0 = cy + 92, x1 = cx + s * 150, y1 = cy - 58;
-    for (const [col, lw, rr] of [[INK, 40, 25], [BONE, 26, 18]] as const) { g.strokeStyle = col; g.fillStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      for (const [x, y] of [[x0, y0], [x1, y1]]) for (const k of [-1, 1]) { g.beginPath(); g.arc(x + k * 5, y + k * s * 8, rr, 0, 7); g.fill(); } } }
-  g.fillStyle = BONE; g.strokeStyle = INK; g.lineWidth = 9; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.stroke();
-  g.fillStyle = INK; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(cx + s * 30, cy - 2, 17, 20, 0, 0, 7); g.fill(); }
-  g.save(); g.translate(cx + 3, cy + 38); g.rotate(-0.08); g.beginPath(); g.moveTo(-44, -8); g.quadraticCurveTo(0, 12, 46, -14); g.quadraticCurveTo(40, 22, 0, 24); g.quadraticCurveTo(-36, 22, -44, -8); g.closePath();
-  g.fillStyle = "#fffdf6"; g.fill(); g.lineWidth = 6; g.stroke(); g.clip(); g.lineWidth = 4; for (const x of [-26, -9, 8, 25]) { g.beginPath(); g.moveTo(x, -14); g.lineTo(x, 26); g.stroke(); } g.restore();
-  } g.restore(); };
+/** Authentic 1833 Boston merchant brig pennant flag (navy/cream/crimson stripes + gold compass star — NO pirate skull!). */
+export const paintFlag = (g: CanvasRenderingContext2D, W: number, H: number) => {
+  g.save();
+  g.scale(W / 512, H / 340);
+  // Crisp crimson & cream maritime merchant stripes
+  const stripes = 7, sh = 340 / stripes;
+  for (let i = 0; i < stripes; i++) {
+    g.fillStyle = i % 2 === 0 ? "#b82e2e" : "#f6eed8";
+    g.fillRect(0, i * sh, 512, sh + 1);
+  }
+  // Navy blue canton
+  g.fillStyle = "#193564";
+  g.fillRect(0, 0, 224, sh * 4);
+  // Gold embroidered border trim & 8-point mariner star
+  g.strokeStyle = "#f2c144"; g.lineWidth = 6;
+  g.strokeRect(6, 6, 500, 328);
+  g.save(); g.translate(112, sh * 2);
+  g.fillStyle = "#ffdf6e";
+  g.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const r = i % 2 === 0 ? 58 : 22;
+    const a = (i * Math.PI) / 8 - Math.PI / 2;
+    if (i === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  g.closePath(); g.fill();
+  g.strokeStyle = "#193564"; g.lineWidth = 3; g.stroke();
+  g.restore();
+  g.restore();
+};
