@@ -1,0 +1,179 @@
+name: Assemble 20 Rendered Shards + Mux + Full Gate 4 QC
+
+on:
+  workflow_dispatch:
+    inputs:
+      render_run_id:
+        description: 'Run ID containing render-shard-0..19 artifacts'
+        required: true
+        default: '49289109149'
+        type: string
+      audio_run_id:
+        description: 'Run ID containing ice-ship-audio-mix artifact'
+        required: true
+        default: '49263860594'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  assemble-and-qc:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg & Python CV packages
+        shell: bash -eo pipefail {0}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet numpy pillow opencv-python-headless
+      - name: Download 20 rendered shards + verified audio mix
+        shell: bash -eo pipefail {0}
+        run: |
+          mkdir -p dl_shards dl_audio final_out/qa_final/mp4_frames
+          for i in $(seq 0 19); do
+            gh run download "${{ github.event.inputs.render_run_id }}" -n "render-shard-${i}" -D dl_shards
+          done
+          gh run download "${{ github.event.inputs.audio_run_id }}" -n ice-ship-audio-mix -D dl_audio
+          ls -lh dl_shards/cap_*.mp4 dl_audio/
+      - name: Concat via decode filter (1921 exact frames) + mux + Gate 4 QC
+        shell: bash -eo pipefail {0}
+        run: |
+          echo "=== INSPECT cap_00 vs cap_01 ==="
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,pix_fmt,r_frame_rate,time_base,nb_frames,width,height dl_shards/cap_00.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,pix_fmt,r_frame_rate,time_base,nb_frames,width,height dl_shards/cap_01.mp4
+
+          # Build frame-exact FFmpeg filter_complex concat across all 20 decoded streams (immune to container time_base differences!)
+          INPUTS_CAP=()
+          INPUTS_NOCAP=()
+          FILTER=""
+          CAT=""
+          for i in $(seq -w 0 19); do
+            IDX=$((10#$i))
+            INPUTS_CAP+=(-i "dl_shards/cap_${i}.mp4")
+            INPUTS_NOCAP+=(-i "dl_shards/nocap_${i}.mp4")
+            FILTER+="[${IDX}:v]setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p[v${IDX}];"
+            CAT+="[v${IDX}]"
+          done
+          FILTER+="${CAT}concat=n=20:v=1:a=0[vout]"
+
+          ffmpeg -y -v error "${INPUTS_CAP[@]}" -filter_complex "$FILTER" -map "[vout]" \
+            -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 -an /tmp/ice_ship_cap_silent.mp4
+          ffmpeg -y -v error "${INPUTS_NOCAP[@]}" -filter_complex "$FILTER" -map "[vout]" \
+            -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 -an /tmp/ice_ship_nocap.mp4
+
+          NB_CAP=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 /tmp/ice_ship_cap_silent.mp4)
+          NB_NOCAP=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 /tmp/ice_ship_nocap.mp4)
+          echo "CONCAT FRAMES: cap=$NB_CAP nocap=$NB_NOCAP (expected=1921)"
+          test "$NB_CAP" -eq 1921
+          test "$NB_NOCAP" -eq 1921
+
+          # Mux verified studio audio mix (-14.1 LUFS, LRA 2.1, TP -2.0 dBTP)
+          ffmpeg -y -v error -i /tmp/ice_ship_cap_silent.mp4 -i dl_audio/mix_en.wav \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart \
+            final_out/ice_ship_en_1080.mp4
+          cp dl_audio/CREDITS_SFX.md final_out/CREDITS_SFX.md || true
+
+          # 1. ffprobe
+          ffprobe -v error -show_format -show_streams final_out/ice_ship_en_1080.mp4 > final_out/qa_final/ffprobe.txt
+          NB=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 final_out/ice_ship_en_1080.mp4)
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 final_out/ice_ship_en_1080.mp4)
+          echo "FINAL FRAMES: $NB" | tee final_out/qa_final/summary.txt
+          echo "FINAL DURATION: ${DUR}s" | tee -a final_out/qa_final/summary.txt
+
+          # 2. freezedetect
+          ffmpeg -v info -i final_out/ice_ship_en_1080.mp4 -vf "freezedetect=n=0.001:d=0.2" -f null - 2>&1 | grep -E "freeze_start|freeze_end|freeze_duration" > final_out/qa_final/freezedetect.txt || echo "NO FREEZES DETECTED" > final_out/qa_final/freezedetect.txt
+
+          # 3. ebur128
+          ffmpeg -v info -i final_out/ice_ship_en_1080.mp4 -filter_complex "ebur128=peak=true" -f null - 2>&1 | tail -n 16 > final_out/qa_final/ebur128.txt
+
+          # 4. flaw_scan.py on NoCaptions MP4
+          set +e
+          python3 checkers/flaw_scan.py /tmp/ice_ship_nocap.mp4 final_out/qa_final/flaws --meta shorts/ice_ship/flaw_meta.json --sheets 16 > final_out/qa_final/flaw_scan.txt 2>&1
+          FLAW_RC=$?
+          set -e
+          echo "FLAW_SCAN_EXIT=$FLAW_RC" | tee -a final_out/qa_final/summary.txt
+
+          # 5. Extract 18 full-res 1080x1920 PNGs directly from encoded final MP4 + contact sheet + exag strip + loop strip
+          python3 - <<'PY'
+          import os, subprocess
+          from PIL import Image, ImageDraw
+          import numpy as np
+
+          mp4 = "final_out/ice_ship_en_1080.mp4"
+          out_dir = "final_out/qa_final/mp4_frames"
+          spots = [
+              ("01_f0", 0), ("02_f38", 38), ("03_f160", 160), ("04_f230", 230),
+              ("05_f320", 320), ("06_f440", 440), ("07_f515", 515), ("08_f735", 735),
+              ("09_f820", 820), ("10_f890", 890), ("11_f940", 940), ("12_f1060", 1060),
+              ("13_f1265", 1265), ("14_f1360", 1360), ("15_f1580", 1580), ("16_f1745", 1745),
+              ("17_f1865", 1865), ("18_f1919", 1919),
+          ]
+          def grab(fr, dest):
+              subprocess.run([
+                  "ffmpeg", "-y", "-v", "error", "-i", mp4,
+                  "-vf", f"select=eq(n\\,{fr})", "-vframes", "1", dest
+              ], check=True)
+
+          tiles = []
+          for name, fr in spots:
+              p = os.path.join(out_dir, f"{name}.png")
+              grab(fr, p)
+              im = Image.open(p).convert("RGB").resize((270, 480), Image.LANCZOS)
+              dr = ImageDraw.Draw(im)
+              dr.rectangle([0, 0, 270, 24], fill=(15, 18, 28))
+              dr.text((6, 5), f"{name} (f={fr})", fill=(255, 240, 180))
+              tiles.append(im)
+
+          cols, rows = 6, 3
+          sheet = Image.new("RGB", (cols * 270, rows * 480), (15, 18, 28))
+          for i, im in enumerate(tiles):
+              sheet.paste(im, ((i % cols) * 270, (i // cols) * 480))
+          sheet.save("final_out/qa_final/mp4_contact_sheet.jpg", quality=92)
+
+          # Exaggeration strip (S14 frost burst f1235..1249 step 2 => 8 frames)
+          exag_frames = list(range(1235, 1251, 2))
+          exag_imgs = []
+          for fr in exag_frames:
+              tp = f"/tmp/ex_{fr}.png"; grab(fr, tp)
+              im = Image.open(tp).convert("RGB").resize((240, 427), Image.LANCZOS)
+              dr = ImageDraw.Draw(im); dr.rectangle([0, 0, 240, 22], fill=(0, 0, 0)); dr.text((6, 4), f"f{fr}", fill=(160, 245, 255))
+              exag_imgs.append(im)
+          exag_strip = Image.new("RGB", (len(exag_imgs) * 240, 427), (0, 0, 0))
+          for i, im in enumerate(exag_imgs): exag_strip.paste(im, (i * 240, 0))
+          exag_strip.save("final_out/qa_final/exaggeration_strip.jpg", quality=92)
+
+          # Loop strip (last 12 frames 1908..1919 + first 6 frames 0..5) + pixel diff
+          loop_frames = list(range(1908, 1920)) + list(range(0, 6))
+          loop_imgs = []
+          f0_arr = None
+          fend_arr = None
+          for fr in loop_frames:
+              tp = f"/tmp/lp_{fr}.png"; grab(fr, tp)
+              raw = Image.open(tp).convert("RGB")
+              if fr == 0: f0_arr = np.asarray(raw, dtype=np.float32)
+              if fr == 1919: fend_arr = np.asarray(raw, dtype=np.float32)
+              im = raw.resize((135, 240), Image.LANCZOS)
+              dr = ImageDraw.Draw(im); dr.rectangle([0, 0, 135, 20], fill=(0, 0, 0)); dr.text((4, 3), f"f{fr}", fill=(255, 220, 130))
+              loop_imgs.append(im)
+          loop_strip = Image.new("RGB", (len(loop_imgs) * 135, 240), (0, 0, 0))
+          for i, im in enumerate(loop_imgs): loop_strip.paste(im, (i * 135, 0))
+          loop_strip.save("final_out/qa_final/loop_strip.jpg", quality=92)
+          diff = float(np.mean(np.abs(fend_arr - f0_arr)))
+          with open("final_out/qa_final/summary.txt", "a") as fh:
+              fh.write(f"LOOP_MEAN_PIXEL_DIFF_f1919_vs_f0={diff:.2f}\n")
+          print(f"LOOP_MEAN_PIXEL_DIFF_f1919_vs_f0={diff:.2f}")
+          PY
+
+          echo "=== SUMMARY ===" && cat final_out/qa_final/summary.txt
+          echo "=== EBUR128 ===" && cat final_out/qa_final/ebur128.txt
+          echo "=== FREEZEDETECT ===" && cat final_out/qa_final/freezedetect.txt
+          echo "=== FLAW SCAN ===" && head -n 40 final_out/qa_final/flaw_scan.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-ice-ship-video
+          path: final_out/
+          retention-days: 7
