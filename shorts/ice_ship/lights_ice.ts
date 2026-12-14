@@ -113,10 +113,10 @@ export const PLACE_PRESETS: Record<PlaceKey, PlacePreset> = {
     hdr: "sky/spruit_sunrise_2k.hdr",
     sun: [0.42, 0.66, 0.62], strength: 2.85, fill: 1.55, warm: "#fff0d6", soft: 1.8,
     skyCol: "#d4ccc2", groundCol: "#635548", env: 0.30, bg: 0.10,
-    fog: [24, 110], fogColor: "#2e2a26", shadow: "#231f1b",
-    skyTop: "#24201d", horizon: "#4a433d", halo: 0, nightMix: 0.12,
-    sea: { near: "#16468a", far: "#2358a8", crest: "#4c88d8", sky: "#3566c4", horizon: "#5c8ee0", foam: "#d6e6ff", stroke: 0.4, sunGlint: 0.2, fog: "#2e2a26", fogD: [80, 600], warm: 0 },
-    character: { shadow: "#241d18", strength: 0.48, length: 1.0, color: "#fff7ea", ambient: "#cfc6bc" },
+    fog: [26, 120], fogColor: "#635952", shadow: "#3a342f",
+    skyTop: "#4a433d", horizon: "#726860", halo: 0, nightMix: 0.10,
+    sea: { near: "#16468a", far: "#2358a8", crest: "#4c88d8", sky: "#3566c4", horizon: "#5c8ee0", foam: "#d6e6ff", stroke: 0.4, sunGlint: 0.2, fog: "#635952", fogD: [80, 600], warm: 0 },
+    character: { shadow: "#2d2621", strength: 0.48, length: 1.0, color: "#fff7ea", ambient: "#cfc6bc" },
   },
 };
 
