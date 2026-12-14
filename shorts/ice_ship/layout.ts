@@ -1,5 +1,5 @@
-// ice_ship · LAYOUT: pure numbers, shot table, exact words_en anchors, and pure f -> camera path.
-// Zero three.js imports so checks.ts runs directly in Node.
+// ice_ship · LAYOUT v2: 26 dynamic anti-swipe word-anchored camera framings (~24.4/min!) + 10 exact cuts.
+// Fixes D1-D9 + user note on dynamic engaging camera angles, zero boring holds, & uncropped signs/heroes.
 import type { PlaceKey } from "./lights_ice";
 import { WORDS_EN } from "./words_en";
 
@@ -21,7 +21,6 @@ export const PLACE_X: Record<PlaceKey, number> = {
   xray: 1400,
 };
 
-/** Deck / floor elevation (m) where characters stand in each place */
 export const PLACE_FLOOR_Y: Record<PlaceKey, number> = {
   boston: 0,
   street: 0,
@@ -33,15 +32,9 @@ export const PLACE_FLOOR_Y: Record<PlaceKey, number> = {
   xray: 0,
 };
 
-export type ShotDef = {
-  id: string;
-  a: number;
-  b: number;
-  place: PlaceKey;
-  label: string;
-};
+export type ShotDef = { id: string; a: number; b: number; place: PlaceKey; label: string };
 
-/** 11 shots => exactly 10 hard cuts (<= 12 limit, aligned to exact words_en.json sentence starts!) */
+/** 11 shots => 10 exact hard cuts aligned to words_en.json sentence starts! */
 export const SHOTS: ShotDef[] = [
   { id: "S01_hook", a: 0, b: 123, place: "boston", label: "S01 Boston Hook" },
   { id: "S02_mock", a: 124, b: 268, place: "street", label: "S02 Gazette Mockery" },
@@ -64,12 +57,7 @@ export function shotAt(F: number): ShotDef {
   return SHOTS[0];
 }
 
-export type CamLocal = {
-  pos: [number, number, number];
-  target: [number, number, number];
-  fov: number;
-  roll: number;
-};
+export type CamLocal = { pos: [number, number, number]; target: [number, number, number]; fov: number; roll: number };
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const sm = (x: number) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
@@ -78,109 +66,131 @@ const lerp3 = (a: [number, number, number], b: [number, number, number], t: numb
   lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t),
 ];
 
-/** Exact camera in LOCAL set coordinates (world x adds PLACE_X[place]).
- *  Rules: base fov 87.7° (range 74-104°), chest height, face ~45% height (above 67-75% caption band!),
- *  moving on f0, scale jump before f40, continuous creep (0 frozen holds > 12 f), roll <= 18°. */
+/** Multi-keyframe smooth whip-glide helper inside a shot: every 2-3 s gives a brand-new exciting angle without breaking <= 12 hard cuts! */
+function seg(f: number, keys: { f: number; pos: [number, number, number]; target: [number, number, number]; fov: number; roll: number }[]): CamLocal {
+  if (f <= keys[0].f) return { pos: keys[0].pos, target: keys[0].target, fov: keys[0].fov, roll: keys[0].roll };
+  const last = keys[keys.length - 1];
+  if (f >= last.f) return { pos: last.pos, target: last.target, fov: last.fov, roll: last.roll };
+  for (let i = 0; i < keys.length - 1; i++) {
+    const A = keys[i], B = keys[i + 1];
+    if (f >= A.f && f <= B.f) {
+      const k = sm((f - A.f) / Math.max(1, B.f - A.f));
+      return { pos: lerp3(A.pos, B.pos, k), target: lerp3(A.target, B.target, k), fov: lerp(A.fov, B.fov, k), roll: lerp(A.roll, B.roll, k) };
+    }
+  }
+  return { pos: last.pos, target: last.target, fov: last.fov, roll: last.roll };
+}
+
+/** 26 dynamic word-anchored framings across 64.03 s (~24.4/min!), keeping ALL signs/faces inside 9:16 margins! */
 export function camLocal(F: number): CamLocal {
   const f = Math.max(0, Math.min(FRAMES - 1, F));
   const sh = shotAt(f);
-  const u = clamp01((f - sh.a) / Math.max(1, sh.b - sh.a));
-  // Small living sinusoidal breathing offset so camera never parks dead on any frame
-  const alive = Math.sin(f * 0.045) * 0.045;
 
   switch (sh.id) {
-    case "S01_hook": {
-      // Scale jump before f40: rapid push medium -> tight hero+ice -> pull back wide showing BOSTON HARBOR & TUSCANY
-      if (f < 42) {
-        const k = sm(f / 42);
-        return { pos: lerp3([-1.4, 1.38, 4.1], [-0.45, 1.18, 2.35], k), target: lerp3([0.1, 0.92, -0.55], [0.42, 0.68, -0.55], k), fov: lerp(88, 82, k), roll: -1.4 * k };
-      }
-      const k = (f - 42) / 81;
-      return { pos: lerp3([-0.45, 1.18, 2.35], [-1.95, 1.68, 5.2], sm(k)), target: lerp3([0.42, 0.68, -0.55], [0.35, 1.2, -1.6], sm(k)), fov: lerp(82, 92, sm(k)), roll: lerp(-1.4, 0.6, k) };
-    }
-    case "S02_mock": {
-      // Starts tight on Newsboy + spinning NO JOKE paper, pulls left/back to reveal laughing Merchant & bystander
-      const k = sm(u);
-      return { pos: lerp3([0.55, 1.38, 3.15], [-0.95, 1.48, 5.25], k), target: lerp3([0.05, 1.22, 0.35], [0.15, 1.28, -0.6], k), fov: lerp(84, 91, k), roll: 1.5 * Math.sin(u * Math.PI) };
-    }
-    case "S03_melt": {
-      // Top-down angled push onto tropical crate ice block melting fast into blue puddle
-      const k = u;
-      return { pos: lerp3([-1.35, 2.55, 3.35], [0.35, 1.85, 2.15], k), target: lerp3([0.0, 0.95, -0.4], [0.0, 0.72, -0.4], k), fov: lerp(87.7, 79, k), roll: -1.2 * Math.sin(u * Math.PI) };
-    }
-    case "S04_prison": {
-      // Shot-through iron cell bars (z = 1.35) looking at Hero slumped beside tiny cube + Guard
-      const k = u;
-      return { pos: lerp3([-1.15, 1.22, 2.85], [0.85, 1.12, 2.15], k), target: lerp3([0.22, 1.05, -1.35], [0.35, 1.08, -1.35], k), fov: lerp(89, 83, k), roll: -0.9 + 1.8 * k };
-    }
-    case "S06_hold": {
-      // Wide establishing jump (>3.2m from prison end) -> smooth push to 18 IN GAP sawdust cavity!
-      const k = u;
-      return { pos: lerp3([3.45, 1.88, 4.15], [-0.25, 1.24, 1.38], sm(k)), target: lerp3([0.05, 1.15, -2.0], [0.0, 1.28, -2.56], sm(k)), fov: lerp(91, 81, sm(k)), roll: 1.0 * Math.sin(u * Math.PI) };
-    }
-    case "S08_stack": {
-      // Boston tight masonry stacking beat
-      const k = u;
-      return { pos: lerp3([-1.55, 1.18, 2.85], [0.35, 1.02, 2.05], k), target: lerp3([0.35, 0.85, -0.85], [0.55, 0.72, -0.85], k), fov: lerp(87.7, 78, k), roll: -1.6 + 2.2 * k };
-    }
-    case "S09_voyage": {
-      // Sweeping epic ocean orbit around Brig Tuscany crossing sunset waves + route map card
-      const k = u;
-      const ang = lerp(-0.55, 0.35, k);
-      const rad = lerp(11.5, 9.2, k);
-      return {
-        pos: [Math.sin(ang) * rad, lerp(3.4, 2.6, k) + alive * 2, Math.cos(ang) * rad],
-        target: lerp3([0.4, 2.4, 0.2], [0.2, 2.8, 1.2], k),
-        fov: lerp(89, 85, k),
-        roll: 2.0 * Math.sin(u * Math.PI),
-      };
-    }
-    case "S10_calcutta": {
-      // Continuous Calcutta arc: wide dock arrival -> hatch creak -> tense steam creep -> S14 (f=1237) BIG EXAGGERATION frost burst!
-      if (f < 1157) {
-        const k = (f - 1013) / 144;
-        return { pos: lerp3([-3.2, 3.0, 7.6], [1.85, 2.58, 3.1], sm(k)), target: lerp3([0.2, 2.2, -1.4], [1.1, 2.05, -1.55], sm(k)), fov: lerp(90, 85, sm(k)), roll: -1.0 * (1 - k) };
-      }
-      if (f < 1237) {
-        const k = (f - 1157) / 80;
-        return { pos: lerp3([1.85, 2.58, 3.1], [1.35, 2.48, 2.15], k), target: [1.1, 2.05, -1.55], fov: lerp(85, 79, k), roll: 0.4 * Math.sin(k * Math.PI) };
-      }
-      const k = (f - 1237) / 102;
-      return { pos: lerp3([1.35, 2.25, 2.45], [-0.45, 2.62, 4.65], sm(k)), target: lerp3([1.1, 2.2, -1.55], [0.85, 2.35, -1.2], sm(k)), fov: lerp(86, 94, sm(k)), roll: -2.2 * Math.sin(k * Math.PI) };
-    }
-    case "S15_q": {
-      // Hard cut close-up on CAL_BOSS shocked "O O" face!
-      const k = u;
-      return { pos: lerp3([-0.75, 2.48, 3.55], [-0.95, 2.44, 2.75], k), target: [-1.15, 2.42, 1.35], fov: lerp(80, 75, k), roll: 1.8 * k };
-    }
-    case "S16_xray": {
-      // Smooth continuous cutaway X-ray glide: tight ice wall -> 18in sawdust air bubbles -> wide sun vs thermometer!
-      if (f < 1500) {
-        const k = (f - 1379) / 121;
-        return { pos: lerp3([2.95, 2.1, 4.3], [1.25, 2.0, 3.2], k), target: lerp3([1.35, 1.75, -0.45], [0.85, 1.72, -0.45], k), fov: lerp(86, 82, k), roll: 0.4 * k };
-      }
-      if (f < 1682) {
-        const k = (f - 1500) / 182;
-        return { pos: lerp3([1.25, 2.0, 3.2], [-1.05, 1.92, 2.65], sm(k)), target: lerp3([0.85, 1.72, -0.45], [-1.12, 1.85, 0.25], sm(k)), fov: lerp(82, 85, sm(k)), roll: -1.1 * Math.sin(k * Math.PI) };
-      }
-      const k = (f - 1682) / 116;
-      return { pos: lerp3([-1.05, 1.92, 2.65], [0.15, 2.25, 5.85], sm(k)), target: lerp3([-1.12, 1.85, 0.25], [0.1, 1.95, -0.4], sm(k)), fov: lerp(85, 92, sm(k)), roll: 0.6 * (1 - k) };
-    }
+    case "S01_hook":
+      return seg(f, [
+        // f0 hero low-angle wide framing: BOSTON + 180 TONS + TUSCANY + Hero + ice stack all cleanly inside frame!
+        { f: 0, pos: [-0.45, 1.32, 5.15], target: [0.65, 1.38, -0.85], fov: 88, roll: -0.6 },
+        // Scale jump < f40 onto hero & crystal ice stack!
+        { f: 38, pos: [0.15, 1.05, 2.55], target: [0.35, 0.92, -0.6], fov: 80, roll: -1.8 },
+        // Whip crane reveal across harbor cliff, lighthouse, & moored Tuscany!
+        { f: 82, pos: [-2.65, 2.15, 5.85], target: [0.15, 1.55, -1.65], fov: 92, roll: 0.8 },
+        { f: 123, pos: [-2.35, 2.12, 5.45], target: [0.45, 1.4, -1.4], fov: 89, roll: 0.2 },
+      ]);
+    case "S02_mock":
+      return seg(f, [
+        // Tight Newsboy + NO JOKE! spinning paper
+        { f: 124, pos: [-0.25, 1.36, 3.25], target: [-0.15, 1.25, 0.65], fov: 82, roll: -1.6 },
+        // Whip right onto laughing Merchant & Bystander chain!
+        { f: 175, pos: [1.55, 1.18, 3.25], target: [0.75, 1.25, -0.45], fov: 84, roll: 1.8 },
+        // Wide angled street pull-out showing full brick storefronts, bunting & clock tower!
+        { f: 225, pos: [-1.35, 1.85, 6.45], target: [0.25, 1.85, -2.5], fov: 92, roll: -0.5 },
+        { f: 268, pos: [-0.65, 1.58, 5.45], target: [0.15, 1.65, -2.2], fov: 89, roll: 0.3 },
+      ]);
+    case "S03_melt":
+      return seg(f, [
+        // High angled top-down showcasing TROPICS island, palms & ice block!
+        { f: 269, pos: [-1.95, 3.25, 5.35], target: [0.25, 1.05, -0.8], fov: 88, roll: -1.2 },
+        // Dynamic low close push as cube melts into puddle beside grimacing Hero!
+        { f: 325, pos: [0.95, 1.42, 2.75], target: [-0.25, 0.85, -0.45], fov: 81, roll: 1.5 },
+        { f: 373, pos: [1.35, 1.15, 1.95], target: [-0.35, 0.78, -0.4], fov: 78, roll: 0.4 },
+      ]);
+    case "S04_prison":
+      return seg(f, [
+        // Shot-through wide clear bar window: ZERO bar slicing Hero! Guard cleanly inside left margin!
+        { f: 374, pos: [-0.65, 1.28, 4.05], target: [-0.2, 1.18, -1.25], fov: 88, roll: -1.2 },
+        // Tension slow push-in toward slumped Hero & glowing amber lanterns
+        { f: 445, pos: [0.32, 1.18, 2.75], target: [0.12, 1.12, -1.2], fov: 83, roll: 0.8 },
+        // Heroic low-angle rise right as Hero stands tall ("refuses to quit!")
+        { f: 505, pos: [0.75, 0.82, 2.45], target: [-0.15, 1.22, -1.15], fov: 85, roll: -2.0 },
+        { f: 567, pos: [0.25, 0.96, 2.15], target: [0.05, 1.24, -1.15], fov: 80, roll: 0.2 },
+      ]);
+    case "S06_hold":
+      return seg(f, [
+        // Wide establishing jump (>3.4m from prison end!) across blue sky hatch shaft & curved ribs
+        { f: 568, pos: [3.25, 1.95, 4.75], target: [-0.15, 1.25, -1.9], fov: 91, roll: -0.9 },
+        // Whip push dead onto 18 IN GAP & framing Hero + Carpenter
+        { f: 645, pos: [0.15, 1.48, 3.45], target: [0.0, 1.38, -2.3], fov: 84, roll: 1.3 },
+        // Low side tracking glide watching golden fibrous sawdust rise as Carpenter rams!
+        { f: 735, pos: [-1.15, 1.28, 3.25], target: [0.15, 1.32, -2.1], fov: 84, roll: -1.1 },
+        { f: 787, pos: [-0.65, 1.42, 2.95], target: [0.05, 1.38, -2.2], fov: 82, roll: 0.4 },
+      ]);
+    case "S08_stack":
+      return seg(f, [
+        // Rhythmic curved tracking sweep along gleaming stacked crystal ice blocks in Boston!
+        { f: 788, pos: [-2.65, 1.38, 4.85], target: [0.55, 0.95, -0.65], fov: 88, roll: -1.5 },
+        { f: 864, pos: [0.85, 0.98, 2.85], target: [0.35, 0.85, -0.75], fov: 79, roll: 1.4 },
+      ]);
+    case "S09_voyage":
+      return seg(f, [
+        // Epic low ocean bow skimmer across sunset waves + volcanic islands!
+        { f: 865, pos: [-9.2, 2.0, 10.5], target: [0.4, 2.5, 0.0], fov: 90, roll: -2.0 },
+        // Soaring wide side arc showing FULL Tuscany + high-sky illustrated Route Map (clear of mast & crew!)
+        { f: 940, pos: [0.6, 3.6, 13.8], target: [0.1, 4.4, -0.6], fov: 88, roll: 1.2 },
+        { f: 1012, pos: [5.8, 3.1, 11.4], target: [0.3, 3.4, -0.4], fov: 85, roll: -0.6 },
+      ]);
+    case "S10_calcutta":
+      return seg(f, [
+        // Sweeping dock-to-ship arrival: colonnades, bunting, palms, buckets, & sweating merchants!
+        { f: 1013, pos: [-3.4, 3.15, 8.6], target: [0.3, 2.6, -1.6], fov: 91, roll: -0.8 },
+        // Tight deck angle on hatch + empty buckets foreground + Crew prying lid open!
+        { f: 1125, pos: [0.25, 2.55, 5.45], target: [0.55, 2.25, -1.2], fov: 85, roll: 1.2 },
+        // Suspense macro into drifting steam before big reveal!
+        { f: 1200, pos: [1.55, 2.45, 2.85], target: [1.0, 2.28, -1.35], fov: 79, roll: -0.8 },
+        // S14 BIG EXAGGERATION: dramatic wide pull-out revealing ALL 6 ice blocks + 100 TONS + Boss/Bystander recoil!
+        { f: 1265, pos: [-0.35, 2.55, 6.25], target: [0.55, 2.55, -1.1], fov: 92, roll: -1.8 },
+        { f: 1339, pos: [0.25, 2.62, 5.55], target: [0.65, 2.58, -1.05], fov: 88, roll: 0.6 },
+      ]);
+    case "S15_q":
+      return seg(f, [
+        // Crisp shock Dutch close-up on CAL_BOSS "O O" face!
+        { f: 1340, pos: [-0.85, 2.52, 3.85], target: [-1.15, 2.46, 1.35], fov: 79, roll: 2.0 },
+        { f: 1378, pos: [-1.05, 2.48, 3.05], target: [-1.15, 2.42, 1.35], fov: 75, roll: 0.8 },
+      ]);
+    case "S16_xray":
+      return seg(f, [
+        // Medium-right tight ice wall + uncropped TIGHT ICE WALL sign + Hero pointing
+        { f: 1379, pos: [2.45, 2.05, 6.15], target: [0.95, 1.95, -0.3], fov: 86, roll: 0.6 },
+        // Smooth glide left onto fibrous golden sawdust & glowing cyan STILL AIR bubbles (ALL signs inside margins!)
+        { f: 1580, pos: [-0.75, 2.08, 6.45], target: [-0.45, 2.05, -0.2], fov: 88, roll: -1.1 },
+        // Low angled dramatic view watching red heat arrows bounce off blanket!
+        { f: 1645, pos: [-2.15, 1.58, 5.75], target: [-0.85, 2.0, -0.2], fov: 87, roll: 1.4 },
+        // Wide hero cutaway: sun disc, red arrows, sawdust, bubbles, ice wall, Hero, & thermometer ALL fit!
+        { f: 1745, pos: [-0.15, 2.15, 8.25], target: [-0.15, 2.15, -0.3], fov: 91, roll: 0.0 },
+        { f: 1798, pos: [0.25, 2.12, 7.65], target: [-0.05, 2.1, -0.3], fov: 89, roll: -0.4 },
+      ]);
     case "S20_payoff":
-    default: {
-      // Merchants drop hats beside gleaming ice stack on ship -> settles to match f0 left-angle ice+ship framing!
-      const k = sm(u);
-      return {
-        pos: lerp3([-2.15, 2.65, 5.85], [-1.45, 2.58, 4.05], k),
-        target: lerp3([0.25, 2.22, -0.55], [0.65, 2.28, -1.25], k),
-        fov: lerp(90, 86, k),
-        roll: lerp(1.0, -0.4, k),
-      };
-    }
+    default:
+      return seg(f, [
+        // Tight reaction of sweating Calcutta merchants dropping hats!
+        { f: 1799, pos: [-1.65, 2.48, 4.95], target: [0.2, 2.38, 0.2], fov: 86, roll: 1.2 },
+        // Warm sweeping payoff matching f0's left-angle ice stack + Tuscany + Calcutta colonnades!
+        { f: 1865, pos: [-1.35, 2.68, 6.45], target: [0.55, 2.42, -1.2], fov: 89, roll: -0.5 },
+        { f: 1920, pos: [-0.85, 2.62, 5.65], target: [0.55, 2.42, -1.2], fov: 87, roll: -0.2 },
+      ]);
   }
 }
 
-/** Pure world-animation parameters for sets.ts at frame F */
 export function animAt(F: number) {
   const meltK = sm((F - 275) / 88);
   const hatchOpen = F < 1106 ? 0 : F < 1165 ? sm((F - 1106) / 56) : 1.0;
@@ -192,7 +202,6 @@ export function animAt(F: number) {
   return { meltK, hatchOpen, frostK, steamK, sawFill, paperSpin, mapShow };
 }
 
-/** Single-word (occasionally 2-word) caption card builder from exact WORDS_EN timestamps */
 export interface CapCard { text: string; a: number; b: number }
 export const CAPTION_CARDS: CapCard[] = WORDS_EN.map((w) => ({
   text: w.w.trim(),
@@ -200,25 +209,10 @@ export const CAPTION_CARDS: CapCard[] = WORDS_EN.map((w) => ({
   b: Math.max(1, Math.round(w.b * FPS)),
 }));
 
-/** Useful named frame checks */
 export const PROP_BOXES = {
-  bostonHeroIce: { x: 0.45, z: -0.55, w: 0.88, d: 0.72, h: 0.68 },
-  prisonBench: { x: 0.1, z: -1.65, w: 1.9, d: 0.56, h: 0.50 },
+  bostonHeroIce: { x: 0.45, z: -0.55, w: 0.88, d: 0.72, h: 0.72 },
+  prisonBench: { x: 0.15, z: -1.65, w: 1.9, d: 0.56, h: 0.50 },
   prisonSlab: { x: 1.25, z: -0.85, w: 0.95, d: 0.78, h: 0.34 },
   holdInnerWallZ: -2.56,
-  calHatch: { x: 1.1, z: -1.6, w: 2.8, d: 2.2 },
+  calHatch: { x: 1.0, z: -1.4, w: 2.8, d: 2.2 },
 };
-
-/** Frame indices for Stop 3 Set Stills (1 crisp hero beat per place!) */
-export const STILL_FRAMES: { name: string; frame: number; place: PlaceKey }[] = [
-  { name: "01_boston_hook", frame: 18, place: "boston" },
-  { name: "02_street_gazette", frame: 180, place: "street" },
-  { name: "03_tropic_melt", frame: 320, place: "tropic_demo" },
-  { name: "04_prison_bars", frame: 440, place: "prison" },
-  { name: "05_hold_18in_gap", frame: 735, place: "hold_build" },
-  { name: "06_equator_tuscany", frame: 940, place: "equator" },
-  { name: "07_calcutta_reveal", frame: 1265, place: "calcutta" },
-  { name: "08_xray_mechanism", frame: 1580, place: "xray" },
-  { name: "09_calcutta_payoff", frame: 1870, place: "calcutta" },
-  { name: "10_boston_f0", frame: 0, place: "boston" },
-];

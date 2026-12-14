@@ -169,7 +169,7 @@ export function activeCast(F: number): ActiveChar[] {
         {
           id: "guard", style: GUARD.style,
           pose: stance({
-            at: D2([-1.45, -0.85]), turn: 0.38, weight: -1,
+            at: D2([-1.05, -0.95]), turn: 0.32, weight: -1,
             handR: [0.46, 0.72, 0.25],
             handL: [-0.44, 0.46, 0.14],
             face: snap(f, [[374, FACES.smug], [498, FACES.shockO]]),
@@ -271,10 +271,10 @@ export function activeCast(F: number): ActiveChar[] {
         {
           id: "cal_boss", style: CAL_BOSS.style,
           pose: stance({
-            at: D2([-1.15, 1.35]), turn: 0.22, weight: 1,
+            at: D2([-0.95, 1.35]), turn: 0.22, weight: 1,
             lean: [0, pop ? -0.1 : 0],
-            handR: pop ? [0.68, 1.52, 0.35] : [0.48, 0.85, 0.28],
-            handL: pop ? [-0.68, 1.48, 0.32] : [-0.45, 0.48, 0.15],
+            handR: pop ? [0.62, 1.48, 0.32] : [0.48, 0.85, 0.28],
+            handL: pop ? [-0.62, 1.44, 0.30] : [-0.45, 0.48, 0.15],
             head: { tilt: pop ? -0.09 : 0.04, dy: pop ? 0.05 : 0 },
             face: bossFace,
           }),
@@ -282,8 +282,8 @@ export function activeCast(F: number): ActiveChar[] {
         {
           id: "cal_bystander", style: CAL_BYSTANDER.style,
           pose: stance({
-            at: D2([1.95, 1.55]), turn: -0.32, weight: -1,
-            handR: f >= 1241 ? [0.62, 1.45, 0.3] : [0.46, 0.65, 0.22],
+            at: D2([1.62, 1.48]), turn: -0.32, weight: -1,
+            handR: f >= 1241 ? [0.58, 1.42, 0.28] : [0.46, 0.65, 0.22],
             handL: [-0.48, 0.5, 0.2],
             face: bystFace,
           }),
@@ -291,7 +291,7 @@ export function activeCast(F: number): ActiveChar[] {
         {
           id: "crew_red", style: CREW_RED.style,
           pose: stance({
-            at: D2([-0.35, -1.05]), turn: 0.12, weight: 1,
+            at: D2([-0.95, -0.95]), turn: 0.16, weight: 1,
             lean: [0, -0.06 * pull],
             handR: [0.45, 0.65 + pull, 0.42],
             handL: [-0.45, 0.65 + pull, 0.42],
@@ -359,8 +359,8 @@ export function activeCast(F: number): ActiveChar[] {
         {
           id: "cal_boss", style: CAL_BOSS.style,
           pose: stance({
-            at: D2([-1.15, 1.35]), turn: 0.22, weight: 1,
-            handR: mix3([0.62, 1.48, 0.3], [0.46, 0.65, 0.24], drop),
+            at: D2([-0.95, 1.35]), turn: 0.22, weight: 1,
+            handR: mix3([0.58, 1.44, 0.3], [0.46, 0.65, 0.24], drop),
             handL: [-0.48, 0.52, 0.18],
             face: { ...FACES.aweBig, blink: looseBlink(f, [1890]) },
           }),
@@ -368,8 +368,8 @@ export function activeCast(F: number): ActiveChar[] {
         {
           id: "cal_bystander", style: CAL_BYSTANDER.style,
           pose: stance({
-            at: D2([1.95, 1.55]), turn: -0.32, weight: -1,
-            handR: [0.62, 1.25, 0.32],
+            at: D2([1.62, 1.48]), turn: -0.32, weight: -1,
+            handR: [0.58, 1.25, 0.30],
             handL: [-0.48, 0.52, 0.18],
             face: FACES.shockO,
           }),

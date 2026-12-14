@@ -59,18 +59,20 @@ jobs:
           stills = [
               ("01_boston_f0", 0, True),
               ("02_boston_macro", 38, False),
-              ("03_street_gazette", 180, False),
-              ("04_tropic_melt", 320, False),
-              ("05_prison_bars", 440, True),
-              ("06_hold_18in_gap", 735, True),
-              ("07_boston_stack", 820, False),
-              ("08_equator_tuscany", 940, True),
-              ("09_calcutta_hatch", 1125, False),
-              ("10_calcutta_reveal", 1265, True),
-              ("11_calcutta_shock", 1360, False),
-              ("12_xray_bubbles", 1580, True),
-              ("13_xray_wide", 1745, False),
-              ("14_calcutta_payoff", 1890, True),
+              ("03_street_gazette", 160, False),
+              ("04_street_wide", 230, False),
+              ("05_tropic_melt", 320, False),
+              ("06_prison_bars", 440, True),
+              ("07_prison_rise", 515, False),
+              ("08_hold_18in_gap", 735, True),
+              ("09_boston_stack", 820, False),
+              ("10_equator_bow", 890, False),
+              ("11_equator_map", 940, True),
+              ("12_calcutta_dock", 1060, False),
+              ("13_calcutta_reveal", 1265, True),
+              ("14_calcutta_shock", 1360, False),
+              ("15_xray_bubbles", 1580, True),
+              ("16_xray_wide", 1745, True),
           ]
           mine = [s for i, s in enumerate(stills) if i % 7 == shard]
           for name, fr, hero in mine:
@@ -113,10 +115,10 @@ jobs:
           import numpy as np, cv2
 
           order = [
-              ("01_boston_f0", 0), ("02_boston_macro", 38), ("03_street_gazette", 180), ("04_tropic_melt", 320),
-              ("05_prison_bars", 440), ("06_hold_18in_gap", 735), ("07_boston_stack", 820), ("08_equator_tuscany", 940),
-              ("09_calcutta_hatch", 1125), ("10_calcutta_reveal", 1265), ("11_calcutta_shock", 1360), ("12_xray_bubbles", 1580),
-              ("13_xray_wide", 1745), ("14_calcutta_payoff", 1890),
+              ("01_boston_f0", 0), ("02_boston_macro", 38), ("03_street_gazette", 160), ("04_street_wide", 230),
+              ("05_tropic_melt", 320), ("06_prison_bars", 440), ("07_prison_rise", 515), ("08_hold_18in_gap", 735),
+              ("09_boston_stack", 820), ("10_equator_bow", 890), ("11_equator_map", 940), ("12_calcutta_dock", 1060),
+              ("13_calcutta_reveal", 1265), ("14_calcutta_shock", 1360), ("15_xray_bubbles", 1580), ("16_xray_wide", 1745),
           ]
           found = {}
           for p in glob.glob("dl/stop3-shard-*/*.png"):
@@ -173,11 +175,11 @@ jobs:
           # Hero crop strip from 1080 stills
           crops = []
           for label, fn, box in [
-              ("f0_hero_ice", "01_boston_f0_1080.png", (180, 350, 900, 1250)),
-              ("f440_prison", "05_prison_bars_1080.png", (200, 380, 880, 1280)),
-              ("f940_equator", "08_equator_tuscany_1080.png", (140, 320, 940, 1320)),
-              ("f1265_reveal", "10_calcutta_reveal_1080.png", (160, 360, 920, 1300)),
-              ("f1580_xray", "12_xray_bubbles_1080.png", (140, 320, 940, 1320)),
+              ("f0_boston", "01_boston_f0_1080.png", (120, 320, 960, 1280)),
+              ("f440_prison", "06_prison_bars_1080.png", (120, 340, 960, 1280)),
+              ("f940_equator", "11_equator_map_1080.png", (80, 180, 1000, 1300)),
+              ("f1265_reveal", "13_calcutta_reveal_1080.png", (80, 260, 1000, 1320)),
+              ("f1745_xray", "16_xray_wide_1080.png", (60, 260, 1020, 1320)),
           ]:
               p = found.get(fn)
               if p:

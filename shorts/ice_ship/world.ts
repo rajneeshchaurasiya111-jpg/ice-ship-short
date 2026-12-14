@@ -53,6 +53,8 @@ export const mountIceWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
       const showSea = place === "boston" || place === "tropic_demo" || place === "equator" || place === "calcutta";
       sea.mesh.visible = showSea;
       if (showSea) {
+        // Keep sea cleanly BELOW dock piers so waves never clip through wooden planks (D1/D3 FIXED!)
+        sea.mesh.position.y = place === "boston" || place === "tropic_demo" ? -0.95 : place === "calcutta" ? -0.35 : 0;
         const px = PLACE_X[place];
         const rx = place === "equator" ? px : place === "calcutta" ? px - 0.4 : px - 4.2;
         const rz = place === "equator" ? 0 : place === "calcutta" ? -2.1 : -4.6;
@@ -67,10 +69,14 @@ export const mountIceWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
     },
     siteLight: (group: THREE.Object3D, place: PlaceKey, e: { character: { color: string; ambient: string }; night: number }) => {
       const lamps: Lamp[] = [];
-      if (place === "prison" || place === "hold_build") {
-        const src = place === "prison" ? sets.prisonLantern : sets.holdLantern;
-        const lp = group.worldToLocal(src.getWorldPosition(new THREE.Vector3()));
-        lamps.push({ pos: [lp.x, lp.y - 0.45, lp.z], color: "#ffb458", strength: place === "prison" ? 1.35 : 0.9, reach: 4.5 / D_SCALE });
+      if (place === "prison") {
+        for (const src of [sets.prisonLantern, sets.prisonLantern2]) {
+          const lp = group.worldToLocal(src.getWorldPosition(new THREE.Vector3()));
+          lamps.push({ pos: [lp.x, lp.y - 0.45, lp.z], color: "#ffb458", strength: 1.25, reach: 4.5 / D_SCALE });
+        }
+      } else if (place === "hold_build") {
+        const lp = group.worldToLocal(sets.holdLantern.getWorldPosition(new THREE.Vector3()));
+        lamps.push({ pos: [lp.x, lp.y - 0.45, lp.z], color: "#ffb458", strength: 0.9, reach: 4.5 / D_SCALE });
       }
       applySiteLight(group, { color: e.character.color, ambient: e.character.ambient, lamps });
     },

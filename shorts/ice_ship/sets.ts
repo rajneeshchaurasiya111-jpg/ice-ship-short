@@ -1,6 +1,4 @@
-// ice_ship · ALL 8 DISTINCT, COMPLETE PAINTED-BY-CODE 3D SETS (200 m apart on X axis).
-// Uses kit/ primitives (Builder, paintedWood, paintedMetal, Ropes, worldMat, inkOutline) + ship.ts.
-// Zero photoreal textures, zero pure black, emissive English signs, >= 2-4 living elements per place.
+// ice_ship · ALL 8 RICH, DETAILED, TEXTURED PAINTED-BY-CODE 3D SETS (zero flat boxes, zero empty horizons!).
 import * as THREE from "three";
 import { Builder } from "../../kit/builder";
 import { paintedWood, paintedMetal } from "../../kit/painted_wood";
@@ -12,7 +10,9 @@ import { deckBarrel, lantern, type Lantern } from "./props";
 import {
   iceBlock, signBoard, newspaperCard, routeMapCard, sawdustMound,
   woodenCrate, woodenBucket, palmTree, winterPine, seagull,
-  thermalArrow, thermometerCard, brickTexture,
+  thermalArrow, thermometerCard, brickTexture, sawdustRichTex,
+  roofTileTex, plasterTex, blueprintTex, detailedStorefront,
+  colonialWarehouse, framedDoor, buntingLine, cloudBank, distantIsland,
 } from "./props_ice";
 import type { PlaceKey } from "./lights_ice";
 
@@ -42,6 +42,7 @@ export interface IceSets {
   prisonCube: THREE.Mesh;
   prisonPuddle: THREE.Mesh;
   prisonLantern: Lantern;
+  prisonLantern2: Lantern;
   holdLantern: Lantern;
   holdSawdustFill: THREE.Mesh;
   xrayHeatArrows: THREE.Group[];
@@ -76,16 +77,6 @@ const makeCanvasTile = (bg: string, line: string, cols = 6, rows = 6, seed = 1) 
   return t;
 };
 
-export const makeStripedAwning = (w: number, d: number, colA: string, colB: string): THREE.Mesh => {
-  const c = document.createElement("canvas"); c.width = 512; c.height = 128;
-  const g = c.getContext("2d")!;
-  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? colA : colB; g.fillRect(i * 64, 0, 64, 128); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), worldMat("#ffffff", { shine: 0, map: t }));
-  m.rotation.x = 0.28; m.castShadow = true; m.receiveShadow = true;
-  return m;
-};
-
 export function buildAllSets(root: THREE.Group): IceSets {
   const groups = {} as Record<PlaceKey, THREE.Group>;
   const mk = (k: PlaceKey) => {
@@ -103,62 +94,79 @@ export function buildAllSets(root: THREE.Group): IceSets {
   const mDeck = paintedWood({ base: "#c99b62", width: 0.22, len: 2.4, grain: 0.9, variation: 0.07 });
   const mSnow = worldMat("#f0f7ff", { shine: 0.08 });
   const mIron = paintedMetal("#424b5c", { rough: 0.38, metal: 0.35 });
-  const mWaterPond = worldMat("#79c2e8", { shine: 0.45 });
+  const mWaterPond = worldMat("#79c8ef", { shine: 0.45 });
 
   // ==================== 1. BOSTON WINTER HARBOR (x = 0) ====================
   {
     const G = mk("boston"), A = new Builder();
-    // Wooden pier floor + pilings extending into winter water
-    A.box(16, 0.28, 10, mDeck, 0, -0.14, 0, 0.02);
-    for (let x = -7; x <= 7; x += 2.8) for (const z of [-4.6, 4.6]) A.cyl(0.22, 2.2, mDarkWood, x, -1.2, z, [0, 0, 0], 10);
-    // Snow banks on far bank + frozen pond plate
-    A.box(28, 0.5, 16, mSnow, 0, -0.25, -13, 0.08);
-    A.box(14, 0.06, 8, mWaterPond, -3.5, 0.02, -9.8, 0.02);
-    // Ice House timber barn (hero structure behind right)
-    A.box(5.6, 3.8, 4.2, paintedWood({ base: "#4f6d99", width: 0.28, len: 0, grain: 0.5, nails: false }), 3.2, 1.9, -3.4, 0.04);
-    A.box(6.2, 0.28, 4.8, mSnow, 3.2, 3.92, -3.4, 0.04);
-    // Wooden gable roof
-    A.box(4.6, 0.24, 4.6, paintedWood({ base: "#364f73", width: 0.25, len: 0, nails: false }), 1.5, 4.5, -3.4, 0.02, [0, 0, 0.48]);
-    A.box(4.6, 0.24, 4.6, paintedWood({ base: "#364f73", width: 0.25, len: 0, nails: false }), 4.9, 4.5, -3.4, 0.02, [0, 0, -0.48]);
-    // Open dark doorway inside Ice House
-    A.box(1.9, 2.3, 0.16, worldMat("#2c4166", { shine: 0 }), 2.8, 1.15, -1.28, 0.01);
-    // Timber loading ramp leading toward moored ship rail
-    A.box(2.4, 0.14, 3.8, mTimber, -2.1, 0.16, -2.2, 0.02, [0.06, 0.22, 0]);
-    // Foreground bollards & wharf rail cropping lower corners
-    for (const [bx, bz] of [[-2.6, 2.9], [2.4, 3.0]]) A.cyl(0.18, 0.72, mDarkWood, bx, 0.36, bz, [0, 0, 0], 10);
+    // Raised sturdy timber pier (sea sits cleanly at y = -0.85 in world.ts -> D1 FIXED 100%!)
+    A.box(18, 0.32, 11, mDeck, 0, -0.16, 0, 0.02);
+    for (let x = -8; x <= 8; x += 2.6) for (const z of [-5.0, 5.0]) A.cyl(0.24, 2.5, mDarkWood, x, -1.35, z, [0, 0, 0], 10);
+    // Snow banks on far ridge + shimmering frozen pond
+    A.box(34, 0.65, 18, mSnow, 0, -0.25, -14.5, 0.10);
+    A.box(16, 0.08, 8.5, mWaterPond, -4.5, 0.08, -10.5, 0.02);
+    // Detailed Ice House barn (stone plinth, pilasters, shingled pitched roof, cupola vent!)
+    A.box(6.0, 0.55, 4.6, worldMat("#7888a2", { shine: 0.03 }), 2.8, 0.275, -3.7, 0.03);
+    A.box(5.6, 3.8, 4.2, paintedWood({ base: "#456b9d", width: 0.26, len: 0, grain: 0.65, nails: false }), 2.8, 2.1, -3.7, 0.04);
+    for (const sx of [-1, 1]) A.box(0.26, 4.0, 0.26, worldMat("#eef5fc", { shine: 0 }), 2.8 + sx * 2.75, 2.0, -1.65, 0.02);
+    const mSlateRoof = worldMat("#ffffff", { shine: 0.05, map: roofTileTex("#334c70", "#1e2e47", [3, 2]) });
+    A.box(4.4, 0.26, 4.8, mSlateRoof, 1.15, 4.72, -3.7, 0.02, [0, 0, 0.50]);
+    A.box(4.4, 0.26, 4.8, mSlateRoof, 4.45, 4.72, -3.7, 0.02, [0, 0, -0.50]);
+    A.box(6.0, 0.22, 4.8, mSnow, 2.8, 4.08, -3.7, 0.04); // snow eaves trim
+    // Roof cupola vent
+    A.box(1.1, 0.8, 1.1, worldMat("#eef5fc", { shine: 0 }), 2.8, 5.7, -3.7, 0.02);
+    A.box(1.4, 0.16, 1.4, mSlateRoof, 2.8, 6.18, -3.7, 0.02);
+    // Loading ramp & bollards
+    A.box(2.2, 0.14, 3.6, mTimber, -2.5, 0.16, -2.3, 0.02, [0.06, 0.22, 0]);
+    for (const [bx, bz] of [[-2.9, 2.8], [2.6, 2.9]]) A.cyl(0.2, 0.78, mDarkWood, bx, 0.39, bz, [0, 0, 0], 10);
+    // Distant lighthouse tower silhouette on far snowy headland (rich background!)
+    A.cyl(0.65, 7.2, worldMat("#fff4e4", { shine: 0 }), -11.5, 3.6, -18, [0, 0, 0], 12, 0.42);
+    A.cyl(0.68, 0.75, worldMat("#c8362c", { shine: 0 }), -11.5, 4.2, -18, [0, 0, 0], 12, 0.58);
+    A.box(0.8, 0.8, 0.8, new THREE.MeshBasicMaterial({ color: "#ffe799", toneMapped: false }), -11.5, 7.4, -18, 0.04);
     G.add(A.done(true));
 
-    // Snow-capped branching winter pines on background ridge
-    for (const [px, pz, ph, sd] of [[-7.2, -7.8, 5.8, 1], [-4.2, -11.8, 6.4, 2], [-0.4, -8.8, 5.1, 3], [7.8, -7.6, 5.5, 4], [-8.8, -11.2, 6.8, 5]] as const) {
+    // Framed barn door on Ice House (D2 FIXED — real X-bracing, hinges, brass latch!)
+    const iceDoor = framedDoor(1.85, 2.2, "#7e4d29"); iceDoor.position.set(2.8, 0.48, -1.56); G.add(iceDoor);
+    const lnt = lantern(true); lnt.position.set(1.45, 2.85, -1.35); lnt.light(0.8); G.add(lnt);
+
+    // Distant snow-capped harbor cliff headland & clouds (no empty sky!)
+    const island = distantIsland(15, 6.2, 2, false, true); island.position.set(-10, -0.8, -22); G.add(island);
+    G.add(cloudBank(-8, 12, -26, 1.3, "#fffdf8"), cloudBank(6, 14, -30, 1.6, "#fff8f0"));
+
+    // Snow-capped scalloped pines
+    for (const [px, pz, ph, sd] of [[-7.6, -8.2, 5.8, 1], [-4.5, -12.6, 6.6, 2], [-0.8, -9.2, 5.2, 3], [7.6, -8.0, 5.6, 4], [-9.6, -11.4, 6.9, 5]] as const) {
       const p = winterPine(ph, sd); p.position.set(px, 0, pz); G.add(p);
     }
     // Moored wooden ship cargo hull edge behind pier (left)
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.1, 3.2), paintedWood({ base: "#7a4a2a", width: 0.24, len: 2.8, vertical: false }));
-    hull.position.set(-4.2, 0.6, -4.6); hull.castShadow = true; hull.receiveShadow = true; G.add(hull);
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.18, 0.2), mDeck);
-    rail.position.set(-4.2, 1.68, -3.05); G.add(rail);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.2, 3.2), paintedWood({ base: "#7a4a2a", width: 0.24, len: 2.8 }));
+    hull.position.set(-4.2, 0.65, -4.6); hull.castShadow = true; hull.receiveShadow = true; G.add(hull);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.18, 0.22), mDeck);
+    rail.position.set(-4.2, 1.78, -3.02); G.add(rail);
     const hullSign = signBoard("TUSCANY", { w: 2.0, h: 0.48, bg: "#1c2e54", border: "#f2b92e" });
-    hullSign.position.set(-3.6, 1.05, -2.96); G.add(hullSign);
+    hullSign.position.set(-3.1, 1.15, -2.94); G.add(hullSign);
 
-    // Big gleaming stacked ice blocks & hero block right on pier + sawdust mound
+    // Big gleaming stacked ice blocks (hero block unobstructed!)
     for (const [ix, iy, iz, w, h, d, sd] of [
-      [0.45, 0, -0.55, 0.88, 0.68, 0.72, 1], // hero block
-      [1.25, 0, -0.85, 0.68, 0.56, 0.62, 2],
-      [0.95, 0.68, -0.78, 0.62, 0.52, 0.58, 3],
-      [-0.75, 0, -1.65, 0.72, 0.58, 0.62, 4],
-      [-1.55, 0, -1.45, 0.68, 0.56, 0.60, 5],
-      [2.6, 0, -1.0, 0.74, 0.62, 0.62, 6],
+      [0.45, 0, -0.55, 0.88, 0.72, 0.72, 1],
+      [1.25, 0, -0.85, 0.68, 0.58, 0.62, 2],
+      [0.92, 0.72, -0.78, 0.64, 0.54, 0.58, 3],
+      [-0.78, 0, -1.68, 0.74, 0.60, 0.62, 4],
+      [-1.56, 0, -1.45, 0.70, 0.58, 0.60, 5],
+      [2.1, 0, -0.85, 0.72, 0.62, 0.62, 6],
     ] as const) {
-      const b = iceBlock(w, h, d, sd, 0.14); b.position.set(ix, iy + h / 2, iz); G.add(b);
+      const b = iceBlock(w, h, d, sd, 0.16); b.position.set(ix, iy + h / 2, iz); G.add(b);
     }
-    const sdM = sawdustMound(1.05, 0.56, 1); sdM.position.set(-1.35, 0, 0.55); G.add(sdM);
-    const cr1 = woodenCrate(0.84, 0.72, 0.84); cr1.position.set(2.85, 0, 0.65); cr1.rotation.y = -0.35; G.add(cr1);
-    const R = new Ropes(); R.coil([-2.0, 0, 1.9], 0.40, 6, 0.022); G.add(R.mesh(ropeMat("#c9a46a")));
+    // Sawdust mound shifted cleanly left-back (D2 FIXED — never covers Hero's feet!)
+    const sdM = sawdustMound(0.92, 0.52, 1); sdM.position.set(-2.35, 0, -0.45); G.add(sdM);
+    const cr1 = woodenCrate(0.84, 0.72, 0.84); cr1.position.set(1.65, 0, 0.35); cr1.rotation.y = -0.35; G.add(cr1);
+    const R = new Ropes(); R.coil([-2.1, 0, 1.9], 0.40, 6, 0.022); G.add(R.mesh(ropeMat("#c9a46a")));
 
-    const s1 = signBoard("BOSTON HARBOR", { w: 2.8, h: 0.64, bg: "#1c3663", border: "#f2b92e" });
-    s1.position.set(3.2, 3.25, -1.24); G.add(s1);
-    const s2 = signBoard("180 TONS ICE", { w: 1.6, h: 0.46, bg: "#14537a", border: "#8ee7ff" });
-    s2.position.set(2.85, 0.96, 0.65); s2.rotation.y = -0.35; G.add(s2);
+    // Signs positioned cleanly INSIDE f0 9:16 frame (D2 FIXED!)
+    const s1 = signBoard("BOSTON", { w: 2.35, h: 0.62, bg: "#1c3663", border: "#f2b92e", sub: "ICE HARBOR" });
+    s1.position.set(1.55, 3.35, -1.46); G.add(s1);
+    const s2 = signBoard("180 TONS", { w: 1.32, h: 0.42, bg: "#14537a", border: "#8ee7ff" });
+    s2.position.set(1.55, 0.96, 0.68); s2.rotation.y = -0.25; G.add(s2);
+    G.add(buntingLine([-2.5, 3.2, -3.0], [1.4, 3.7, -1.6], 0.45));
 
     addGull(G, [-2, 6.2, -4], 5.5, 0.65, 0.0);
     addGull(G, [2.5, 7.0, -5], 6.5, 0.52, 2.2);
@@ -169,152 +177,182 @@ export function buildAllSets(root: THREE.Group): IceSets {
   {
     const G = mk("street"), A = new Builder();
     const stone = makeCanvasTile("#8898b0", "#4f5b70", 8, 8, 2);
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(22, 0.2, 16), worldMat("#ffffff", { shine: 0.06, map: stone }));
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(24, 0.2, 18), worldMat("#ffffff", { shine: 0.06, map: stone }));
     floor.position.y = -0.1; floor.receiveShadow = true; G.add(floor);
-    // Sidewalk curb
-    A.box(22, 0.16, 4.2, worldMat("#c8d2e2", { shine: 0.04 }), 0, 0.08, -3.6, 0.02);
-    // Left teal storefront + middle red-brick Gazette + right slate-blue chandlery (balanced colour families!)
-    const mBrick = worldMat("#ffffff", { shine: 0, map: brickTexture("#bd5440", "#ebe0d0", 3) });
-    A.box(5.4, 5.4, 3.0, mBrick, 0, 2.7, -5.8, 0.04);
-    A.box(4.8, 4.8, 3.0, worldMat("#2f7a8c", { shine: 0.02 }), -5.3, 2.4, -5.9, 0.04);
-    A.box(5.0, 5.1, 3.0, worldMat("#3b558c", { shine: 0.02 }), 5.4, 2.55, -5.8, 0.04);
-    // Emissive warm windows
-    const mWin = new THREE.MeshBasicMaterial({ color: "#ffe7ab", toneMapped: false });
-    for (const [wx, wy] of [[-1.4, 3.5], [0, 3.5], [1.4, 3.5], [-5.3, 3.3], [5.4, 3.4]] as const) {
-      A.box(0.88, 1.1, 0.08, mWin, wx, wy, -4.3, 0.01);
-      A.box(1.06, 0.12, 0.2, worldMat("#f2e6d5", { shine: 0 }), wx, wy - 0.58, -4.24, 0.01);
-    }
-    // Foreground street lamp post
-    A.cyl(0.08, 3.8, mIron, -2.5, 1.9, 2.6, [0, 0, 0], 10);
-    A.box(0.45, 0.5, 0.45, mWin, -2.5, 3.9, 2.6, 0.03);
+    A.box(24, 0.18, 4.2, worldMat("#d2dae6", { shine: 0.04 }), 0, 0.09, -3.6, 0.02);
+    // Foreground iron street lamp
+    A.cyl(0.08, 3.9, mIron, -2.8, 1.95, 2.5, [0, 0, 0], 10);
+    A.box(0.45, 0.52, 0.45, new THREE.MeshBasicMaterial({ color: "#ffe7ab", toneMapped: false }), -2.8, 4.0, 2.5, 0.03);
+    // Distant clock-tower spire silhouette behind street roofs
+    A.box(2.2, 8.8, 2.2, worldMat("#4f6b9e", { shine: 0 }), 3.2, 4.4, -14.5, 0.04);
+    A.cyl(1.4, 2.8, worldMat("#2f4978", { shine: 0 }), 3.2, 10.2, -14.5, [0, 0, 0], 4, 0.1);
     G.add(A.done(true));
 
-    // Striped awnings (blue/cream & red/cream)
-    const aw1 = makeStripedAwning(4.6, 1.35, "#235ea8", "#fff6e6"); aw1.position.set(0, 2.45, -3.7); G.add(aw1);
-    const aw2 = makeStripedAwning(3.8, 1.2, "#c8382c", "#fff6e6"); aw2.position.set(-5.3, 2.35, -3.8); G.add(aw2);
-    const aw3 = makeStripedAwning(4.0, 1.2, "#1c8a84", "#fff6e6"); aw3.position.set(5.4, 2.4, -3.7); G.add(aw3);
+    // Detailed multi-part architectural storefronts (NO flat boxes!)
+    const bMid = detailedStorefront({
+      w: 5.4, h: 5.4, d: 3.2,
+      wallTex: brickTexture("#c75943", "#efe3d2", 3, [2, 2]),
+      roofCol: "#8f3425", shutterCol: "#1f5a8a", awningA: "#235ea8", awningB: "#fff6e6", sign: "GAZETTE",
+    });
+    bMid.position.set(0, 0, -6.0); G.add(bMid);
 
-    const gSign = signBoard("GAZETTE", { w: 2.9, h: 0.7, bg: "#1c2d4f", border: "#f5c242" });
-    gSign.position.set(0, 4.45, -4.24); G.add(gSign);
-    const b1 = deckBarrel(0.88, "#be7e3a"); b1.position.set(2.4, 0, -2.0); G.add(b1);
-    const cr = woodenCrate(0.82, 0.7, 0.82, "#2f6b9a"); cr.position.set(-2.3, 0, -1.8); G.add(cr);
+    const bLeft = detailedStorefront({
+      w: 4.8, h: 4.9, d: 3.2,
+      wallTex: plasterTex("#358a9e", 4, [2, 2]),
+      roofCol: "#b84a35", shutterCol: "#274473", awningA: "#c8382c", awningB: "#fff6e6",
+    });
+    bLeft.position.set(-5.3, 0, -6.2); G.add(bLeft);
+
+    const bRight = detailedStorefront({
+      w: 5.0, h: 5.1, d: 3.2,
+      wallTex: plasterTex("#4163a8", 7, [2, 2]),
+      roofCol: "#5c4a78", shutterCol: "#1e6e78", awningA: "#1c8a84", awningB: "#fff6e6",
+    });
+    bRight.position.set(5.4, 0, -6.1); G.add(bRight);
+
+    G.add(buntingLine([-4.8, 3.8, -4.3], [4.8, 3.9, -4.3], 0.55));
+    G.add(cloudBank(-5, 11, -22, 1.4, "#fffdf8"), cloudBank(6, 12, -25, 1.5, "#fff8f0"));
+    const b1 = deckBarrel(0.88, "#be7e3a"); b1.position.set(2.35, 0, -1.9); G.add(b1);
+    const cr = woodenCrate(0.82, 0.7, 0.82, "#2f6b9a"); cr.position.set(-2.25, 0, -1.8); G.add(cr);
     addGull(G, [0, 7.2, -3], 6.0, 0.55, 1.4);
   }
-  const paperInsert = newspaperCard(0.95, 1.18);
-  paperInsert.position.set(PLACE_X.street + 0.0, 1.65, 1.4);
+  const paperInsert = newspaperCard(0.88, 1.1);
+  paperInsert.position.set(PLACE_X.street + 0.0, 1.48, 1.25); // D9 FIXED — lower & clean framing!
   root.add(paperInsert);
 
   // ==================== 3. TROPICAL DOCK DEMO (x = 400) ====================
-  const demoCube = iceBlock(1.15, 1.05, 1.1, 9, 0.16);
-  const demoPuddle = new THREE.Mesh(
-    new THREE.CircleGeometry(1.15, 32),
-    worldMat("#4ccbf0", { shine: 0.7 })
-  );
+  const demoCube = iceBlock(1.12, 1.02, 1.08, 9, 0.16);
+  const demoPuddle = new THREE.Mesh(new THREE.CircleGeometry(1.18, 32), worldMat("#45c8f0", { shine: 0.72 }));
   {
     const G = mk("tropic_demo"), A = new Builder();
-    A.box(14, 0.25, 8.5, mDeck, 0, -0.125, 0, 0.02);
-    for (let x = -6; x <= 6; x += 3) for (const z of [-4.0, 4.0]) A.cyl(0.2, 2.2, mDarkWood, x, -1.2, z, [0, 0, 0], 10);
-    // Warm crate pedestal for demo ice block
-    A.box(1.5, 0.58, 1.4, paintedWood({ base: "#c88e46", width: 0.18, len: 0 }), 0, 0.29, -0.4, 0.02);
+    // High dry timber pier above sea (y = -0.85 -> D1/D3 FIXED 100%!)
+    A.box(15, 0.30, 9.0, mDeck, 0, -0.15, 0, 0.02);
+    for (let x = -6.5; x <= 6.5; x += 2.6) for (const z of [-4.2, 4.2]) A.cyl(0.22, 2.5, mDarkWood, x, -1.35, z, [0, 0, 0], 10);
+    // Warm crate pedestal for melting ice cube
+    A.box(1.55, 0.58, 1.45, paintedWood({ base: "#c88e46", width: 0.18, len: 0 }), 0, 0.29, -0.4, 0.02);
+    // Sandy beach bar + wooden dock shack behind right (rich depth!)
+    A.box(18, 0.5, 10, worldMat("#e6cfa0", { shine: 0 }), 3.2, -0.45, -9.8, 0.08);
+    A.box(3.8, 2.4, 2.8, paintedWood({ base: "#c2864b", width: 0.22, len: 0 }), 3.6, 1.2, -4.4, 0.03);
+    const mThatch = worldMat("#ffffff", { shine: 0, map: roofTileTex("#d4a448", "#8f6a24", [2, 2]) });
+    A.box(2.6, 0.2, 3.2, mThatch, 2.45, 2.85, -4.4, 0.02, [0, 0, 0.5]);
+    A.box(2.6, 0.2, 3.2, mThatch, 4.75, 2.85, -4.4, 0.02, [0, 0, -0.5]);
     G.add(A.done(true));
-    for (const [px, pz, ph, sd] of [[-4.2, -2.8, 5.2, 1], [4.0, -2.6, 5.8, 2], [-5.2, -1.2, 4.6, 3]] as const) {
+
+    const isl = distantIsland(14, 5.2, 9, true, false); isl.position.set(-7.5, -0.9, -17); G.add(isl);
+    G.add(cloudBank(-6, 10, -24, 1.35, "#fffcf5"), cloudBank(5, 11.5, -26, 1.45, "#fff7eb"));
+    for (const [px, pz, ph, sd] of [[-4.0, -3.2, 5.2, 1], [5.8, -3.0, 5.6, 2], [-5.2, -1.6, 4.4, 3]] as const) {
       const p = palmTree(ph, sd); p.position.set(px, 0, pz); G.add(p);
     }
-    const aw = makeStripedAwning(3.6, 1.4, "#0f8c9a", "#fff7e2"); aw.position.set(3.4, 2.5, -2.6); G.add(aw);
-    const ts = signBoard("TROPICS", { w: 2.2, h: 0.58, bg: "#0e6f82", border: "#ffd452" });
-    ts.position.set(3.2, 3.25, -3.0); G.add(ts);
-    demoPuddle.rotation.x = -Math.PI / 2; demoPuddle.position.set(0, 0.59, -0.4); demoPuddle.scale.setScalar(0.12);
-    demoCube.position.set(0, 0.58 + 0.525, -0.4);
+    const ts = signBoard("TROPICS", { w: 2.0, h: 0.52, bg: "#0e6f82", border: "#ffd452" });
+    ts.position.set(2.4, 2.75, -2.75); G.add(ts);
+    const b1 = deckBarrel(0.84, "#be7e3a"); b1.position.set(2.1, 0, -1.2); G.add(b1);
+    demoPuddle.rotation.x = -Math.PI / 2; demoPuddle.position.set(0, 0.59, -0.4); demoPuddle.scale.setScalar(0.14);
+    demoCube.position.set(0, 0.58 + 0.51, -0.4);
     G.add(demoPuddle, demoCube);
-    const bk = woodenBucket(); bk.position.set(-1.6, 0, 0.4); G.add(bk);
+    const bk = woodenBucket(); bk.position.set(-1.6, 0, 0.55); G.add(bk);
     addGull(G, [0, 6.2, -4], 5.5, 0.62, 0.8);
     addGull(G, [-2, 7.0, -5], 6.5, 0.48, 3.0);
   }
 
-  // ==================== 4. DEBTORS' PRISON CELL (x = 600 — CLOSED SET!) ====================
+  // ==================== 4. DEBTORS' PRISON CELL (x = 600 — CLOSED RICH CELL!) ====================
   const prisonCube = iceBlock(0.46, 0.42, 0.44, 12, 0.14);
   const prisonPuddle = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), worldMat("#58c6f0", { shine: 0.65 }));
   const prisonLantern = lantern(true);
+  const prisonLantern2 = lantern(true);
   {
     const G = mk("prison"), A = new Builder();
-    const mStone = worldMat("#ffffff", { shine: 0, map: makeCanvasTile("#4f6aa4", "#2f406e", 5, 4, 7) });
-    const mFloor = worldMat("#ffffff", { shine: 0.04, map: makeCanvasTile("#5a73aa", "#2b3b66", 6, 6, 8) });
-    // Closed room (floor + ceiling + 4 walls — NO sky leak!)
-    A.box(10, 0.25, 10, mFloor, 0, -0.125, 0, 0);
-    A.box(10, 0.25, 10, mStone, 0, 4.9, 0, 0);
-    A.box(10, 5.2, 0.35, mStone, 0, 2.5, -4.4, 0);
-    A.box(0.35, 5.2, 10, mStone, -4.6, 2.5, 0, 0);
-    A.box(0.35, 5.2, 10, mStone, 4.6, 2.5, 0, 0);
-    A.box(10, 5.2, 0.35, mStone, 0, 2.5, 4.6, 0);
-    // Moonlit barred window on back wall
-    A.box(2.0, 1.35, 0.12, new THREE.MeshBasicMaterial({ color: "#8cb8ff", toneMapped: false }), -1.1, 3.15, -4.18, 0.01);
-    for (let i = -2; i <= 2; i++) A.cyl(0.032, 1.45, mIron, -1.1 + i * 0.36, 3.15, -4.08, [0, 0, 0], 8);
-    // Foreground iron prison bars (shot-through occlusion!)
-    for (let bx = -3.8; bx <= 3.8; bx += 0.56) {
-      if (Math.abs(bx) < 0.25) continue;
-      A.cyl(0.038, 4.9, mIron, bx, 2.45, 1.35, [0, 0, 0], 8);
+    const mStone = worldMat("#ffffff", { shine: 0, map: makeCanvasTile("#546fa8", "#2d3f6e", 5, 4, 7) });
+    const mFloor = worldMat("#ffffff", { shine: 0.04, map: makeCanvasTile("#6e656c", "#2d385c", 6, 6, 8) }); // subtle warm stone counterpoint!
+    // Closed room + timber ceiling beams
+    A.box(10.5, 0.25, 10.5, mFloor, 0, -0.125, 0, 0);
+    A.box(10.5, 0.25, 10.5, mStone, 0, 5.0, 0, 0);
+    for (let x = -4; x <= 4; x += 2.0) A.box(0.28, 0.34, 10.2, mDarkWood, x, 4.72, 0, 0.02);
+    A.box(10.5, 5.2, 0.35, mStone, 0, 2.5, -4.4, 0);
+    A.box(0.35, 5.2, 10.5, mStone, -4.6, 2.5, 0, 0);
+    A.box(0.35, 5.2, 10.5, mStone, 4.6, 2.5, 0, 0);
+    A.box(10.5, 5.2, 0.35, mStone, 0, 2.5, 4.6, 0);
+    // Warm timber wainscoting along back/side walls (breaks 98% BV -> D4 FIXED!)
+    A.box(9.2, 0.82, 0.14, paintedWood({ base: "#8b5832", width: 0.18, len: 0, nails: false }), 0, 0.41, -4.16, 0.02);
+    // Moonlit arched window recess on back wall
+    A.box(2.0, 1.4, 0.12, new THREE.MeshBasicMaterial({ color: "#98c2ff", toneMapped: false }), -1.5, 3.15, -4.18, 0.01);
+    for (let i = -2; i <= 2; i++) A.cyl(0.032, 1.48, mIron, -1.5 + i * 0.36, 3.15, -4.08, [0, 0, 0], 8);
+    // Foreground iron cell bars WITH CLEAR WIDE VIEW WINDOW straight onto Hero & Guard (D4 FIXED!)
+    for (const bx of [-3.4, -2.85, -2.3, -1.75, 1.05, 1.65, 2.25, 2.85, 3.45]) {
+      A.cyl(0.038, 5.0, mIron, bx, 2.5, 1.35, [0, 0, 0], 8);
     }
     A.box(8.2, 0.12, 0.14, mIron, 0, 0.45, 1.35, 0.01);
-    A.box(8.2, 0.12, 0.14, mIron, 0, 2.75, 1.35, 0.01);
-    // Wooden bench at 0.30 * character height (~0.50 m!)
-    A.box(1.9, 0.08, 0.56, mTimber, 0.1, 0.46, -1.65, 0.02);
-    for (const sx of [-0.75, 0.75]) A.box(0.12, 0.44, 0.46, mDarkWood, 0.1 + sx, 0.22, -1.65, 0.01);
-    // Stone slab holding the tiny melting cube
-    A.box(0.95, 0.34, 0.78, worldMat("#6d84bd", { shine: 0.06 }), 1.25, 0.17, -0.85, 0.02);
+    A.box(8.2, 0.12, 0.14, mIron, 0, 2.85, 1.35, 0.01);
+    // Wooden bench at 0.30 * character height (~0.50 m) + warm crate + stool
+    A.box(1.9, 0.08, 0.56, mTimber, 0.15, 0.46, -1.65, 0.02);
+    for (const sx of [-0.75, 0.75]) A.box(0.12, 0.44, 0.46, mDarkWood, 0.15 + sx, 0.22, -1.65, 0.01);
+    A.box(0.95, 0.34, 0.78, worldMat("#7589bc", { shine: 0.06 }), 1.25, 0.17, -0.85, 0.02);
     G.add(A.done(true));
 
-    // Warm hanging practical lantern (cool moon vs warm lamp!)
-    prisonLantern.position.set(1.85, 2.65, -1.55); prisonLantern.light(1.0); G.add(prisonLantern);
-    const pSign = signBoard("DEBTORS CELL", { w: 2.3, h: 0.54, bg: "#21325c", border: "#f2b92e" });
-    pSign.position.set(1.55, 3.3, -4.16); G.add(pSign);
+    // Recessed framed timber cell door left back
+    const cDoor = framedDoor(1.2, 2.1, "#7c4b28"); cDoor.position.set(-2.9, 0, -4.16); G.add(cDoor);
+    const crP = woodenCrate(0.68, 0.58, 0.68, "#b87a3c"); crP.position.set(2.45, 0, -1.85); G.add(crP);
+
+    // TWO warm amber lanterns (balances cool slate-blue -> D4 FIXED!)
+    prisonLantern.position.set(1.85, 2.48, -1.55); prisonLantern.light(1.3); G.add(prisonLantern);
+    prisonLantern2.position.set(-1.35, 2.45, -1.65); prisonLantern2.light(1.2); G.add(prisonLantern2);
+    const warmPool = new THREE.Mesh(
+      new THREE.CircleGeometry(2.6, 24),
+      new THREE.MeshBasicMaterial({ color: "#ffb25c", transparent: true, opacity: 0.24, depthWrite: false })
+    );
+    warmPool.rotation.x = -Math.PI / 2; warmPool.position.set(0.35, 0.016, -1.35); G.add(warmPool);
+
+    const pSign = signBoard("DEBTORS CELL", { w: 2.25, h: 0.54, bg: "#21325c", border: "#f2b92e" });
+    pSign.position.set(1.25, 3.25, -4.14); G.add(pSign);
     prisonPuddle.rotation.x = -Math.PI / 2; prisonPuddle.position.set(1.25, 0.35, -0.85);
     prisonCube.position.set(1.25, 0.34 + 0.21, -0.85);
     G.add(prisonPuddle, prisonCube);
-    // Cool moonlight spot onto floor
-    const moonSpot = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 2.4),
-      new THREE.MeshBasicMaterial({ color: "#90b8ff", transparent: true, opacity: 0.16, depthWrite: false })
-    );
-    moonSpot.rotation.x = -Math.PI / 2; moonSpot.position.set(-0.9, 0.015, -1.4); G.add(moonSpot);
   }
 
   // ==================== 5. SHIP HOLD CONSTRUCTION & SAWMILL (x = 800) ====================
   const holdLantern = lantern(true);
   const holdSawdustFill = new THREE.Mesh(
     new THREE.BoxGeometry(5.6, 1.85, 0.42),
-    worldMat("#e6b662", { shine: 0 })
+    worldMat("#ffffff", { shine: 0, map: sawdustRichTex([3, 1]) })
   );
   {
     const G = mk("hold_build"), A = new Builder();
-    // Wooden cargo hold interior floor + ribs + outer wall + inner double wall showing 18 IN GAP!
-    A.box(12, 0.26, 9, mDeck, 0, -0.13, 0, 0);
-    A.box(12, 4.4, 0.25, paintedWood({ base: "#734625", width: 0.24, len: 2.2 }), 0, 2.2, -3.2, 0); // outer hull
-    A.box(0.3, 4.4, 9, mDarkWood, -5.8, 2.2, 0, 0);
-    A.box(0.3, 4.4, 9, mDarkWood, 5.8, 2.2, 0, 0);
-    // Inner plank wall leaving crisp 18-inch (~0.46 m) visible cavity!
+    // Wooden floor + steel-blue painted hull trim + curved ribs (breaks 93.5% OB sepia -> D5 FIXED!)
+    A.box(12.5, 0.26, 9.5, mDeck, 0, -0.13, 0, 0);
+    A.box(12.5, 4.5, 0.25, paintedWood({ base: "#4d6790", width: 0.24, len: 2.2 }), 0, 2.25, -3.2, 0);
+    A.box(0.3, 4.5, 9.5, paintedWood({ base: "#425b82", width: 0.24, len: 0 }), -5.8, 2.25, 0, 0);
+    A.box(0.3, 4.5, 9.5, paintedWood({ base: "#425b82", width: 0.24, len: 0 }), 5.8, 2.25, 0, 0);
+    // Bright blue overhead hatch opening letting in cool daylight shaft
+    A.box(12.5, 0.28, 2.8, mDarkWood, 0, 4.35, -3.0, 0);
+    A.box(12.5, 0.28, 2.8, mDarkWood, 0, 4.35, 3.0, 0);
+    // Inner plank wall leaving exact 18-inch (~0.46 m) cavity
     A.box(6.0, 1.95, 0.14, paintedWood({ base: "#c99658", width: 0.22, len: 2.0 }), 0, 0.98, -2.56, 0.02);
-    // Framing timber studs inside gap
     for (let x = -2.6; x <= 2.6; x += 1.3) A.box(0.14, 2.0, 0.44, mDarkWood, x, 1.0, -2.84, 0.01);
-    // Overhead hatch rim opening to blue daylight sky
-    A.box(12, 0.28, 3.0, mDarkWood, 0, 4.35, -3.0, 0);
-    A.box(12, 0.28, 3.0, mDarkWood, 0, 4.35, 3.0, 0);
-    // Lumber stack + workbench
+    // Wooden ladder climbing toward open sky hatch
+    for (const lx of [-2.4, -1.85]) A.box(0.08, 4.3, 0.08, mTimber, lx, 2.15, -2.15, 0.01, [0.18, 0, 0]);
+    for (let ly = 0.5; ly < 4.1; ly += 0.52) A.box(0.62, 0.06, 0.06, mTimber, -2.12, ly, -2.15 + (ly - 2.15) * 0.18, 0.01);
+    // Cool blue canvas tarp folded on left workbench
     A.box(2.2, 0.72, 0.9, mTimber, -3.2, 0.36, -0.4, 0.02);
-    A.box(1.4, 0.08, 0.18, worldMat("#d4a263", { shine: 0 }), -3.2, 0.76, -0.35, 0.01);
+    A.box(1.5, 0.22, 0.75, worldMat("#2d86c7", { shine: 0.08 }), -3.2, 0.82, -0.35, 0.05);
     G.add(A.done(true));
 
+    // Cool blue volumetric daylight shaft from overhead hatch
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 2.1, 4.4, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: "#9fd6ff", transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide })
+    );
+    shaft.position.set(-0.2, 2.25, -0.8); G.add(shaft);
+
     holdSawdustFill.position.set(0, 0.02, -2.84); G.add(holdSawdustFill);
-    const sd1 = sawdustMound(1.15, 0.62, 5); sd1.position.set(2.35, 0, -0.45); G.add(sd1);
-    const sd2 = sawdustMound(0.82, 0.46, 6); sd2.position.set(-1.6, 0, 0.55); G.add(sd2);
-    const cr = woodenCrate(0.8, 0.68, 0.8); cr.position.set(3.2, 0, 0.65); G.add(cr);
+    const sd1 = sawdustMound(1.05, 0.56, 5); sd1.position.set(2.35, 0, -0.45); G.add(sd1);
+    const sd2 = sawdustMound(0.80, 0.44, 6); sd2.position.set(-1.6, 0, 0.55); G.add(sd2);
+    const cr = woodenCrate(0.8, 0.68, 0.8, "#2d6d99"); cr.position.set(3.2, 0, 0.65); G.add(cr);
     const R = new Ropes(); R.coil([-2.4, 0, 1.7], 0.38, 6, 0.02); G.add(R.mesh(ropeMat("#c9a46a")));
     holdLantern.position.set(-0.9, 2.95, -1.0); holdLantern.light(1.0); G.add(holdLantern);
 
     const gapSign = signBoard("18 IN GAP", { w: 1.9, h: 0.54, bg: "#1a3c6e", border: "#ffd452", sub: "DRY SAWDUST" });
     gapSign.position.set(0, 2.55, -2.42); G.add(gapSign);
-    // Stacked sample ice blocks ready for loading
     for (let i = 0; i < 3; i++) {
-      const b = iceBlock(0.68, 0.54, 0.58, 20 + i, 0.14); b.position.set(1.55 + i * 0.69, 0.27, -1.65); G.add(b);
+      const b = iceBlock(0.72, 0.58, 0.62, 20 + i, 0.22); b.position.set(1.45 + i * 0.72, 0.29, -1.55); G.add(b);
     }
   }
 
@@ -325,7 +363,7 @@ export function buildAllSets(root: THREE.Group): IceSets {
     bulwarkIn: "#b84f34",
     stripes: [{ y0: 1.66, y1: 1.84, color: "#1d5b9e" }, { y0: -0.05, y1: 0.34, color: "#2d6c58" }],
   });
-  const seaMap = routeMapCard(2.3, 1.52);
+  const seaMap = routeMapCard(2.15, 1.42);
   {
     const G = mk("equator");
     seaShip.sides.forEach((m) => { m.castShadow = false; });
@@ -335,12 +373,24 @@ export function buildAllSets(root: THREE.Group): IceSets {
     nameSign2.position.set(0.5, 1.05, -2.38); nameSign2.rotation.y = Math.PI; seaShip.g.add(nameSign2);
     const hatch = woodenCrate(1.9, 0.46, 1.65, "#9c6835"); hatch.position.set(1.5, 0, 0); seaShip.deck.add(hatch);
     const br = deckBarrel(); br.position.set(2.5, 0, -1.1); seaShip.deck.add(br);
+    const ic = iceBlock(0.58, 0.44, 0.52, 81, 0.22); ic.position.set(1.5, 0.68, 0); seaShip.deck.add(ic);
     const R = new Ropes(); R.coil([2.4, 0, 1.0], 0.36, 6, 0.02); seaShip.deck.add(R.mesh(ropeMat("#c9a46a")));
     inkOutline(seaShip.g, { width: 0.02, min: 3.0, max: 6.5 });
     G.add(seaShip.g);
-    seaMap.position.set(0, 3.2, 4.2); seaMap.visible = false; G.add(seaMap);
+
+    // Rich sunset background! Volcanic islands + distant schooner + layered golden clouds (USER #1 NOTE FIXED!)
+    const islL = distantIsland(18, 8.2, 15, true, false); islL.position.set(-18, -0.4, -26); G.add(islL);
+    const islR = distantIsland(15, 6.4, 21, true, false); islR.position.set(20, -0.4, -30); G.add(islR);
+    G.add(cloudBank(-10, 11.5, -28, 1.6, "#ffe4c8"), cloudBank(9, 13.5, -34, 1.9, "#ffd8bc"), cloudBank(0, 15.5, -40, 2.2, "#ffe9d4"));
+
+    // Route map cleanly high in upper-sky third so NEVER hides ship or characters (D6 FIXED!)
+    seaMap.position.set(-0.2, 7.6, -2.5);
+    seaMap.scale.setScalar(0.95);
+    seaMap.visible = false; G.add(seaMap);
+
     addGull(G, [0, 8.8, -2], 7.0, 0.58, 0.5);
     addGull(G, [4, 7.6, -5], 5.5, 0.72, 2.7);
+    addGull(G, [-5, 6.8, -8], 6.2, 0.48, 4.4);
   }
 
   // ==================== 7. CALCUTTA HOOGHLY RIVER DOCK (x = 1200) ====================
@@ -358,25 +408,35 @@ export function buildAllSets(root: THREE.Group): IceSets {
   {
     const G = mk("calcutta"), A = new Builder();
     // Timber Hooghly river dock pier beside Tuscany
-    A.box(16, 0.3, 8.0, mDeck, 0, 1.1, 3.8, 0.02);
-    for (let x = -7; x <= 7; x += 2.8) for (const z of [0.2, 7.2]) A.cyl(0.22, 2.6, mDarkWood, x, -0.35, z, [0, 0, 0], 10);
-    // Colonial riverside warehouses (cream, teal, blue-trimmed — crisp bright colors, NOT sepia!)
-    A.box(5.6, 5.2, 3.4, worldMat("#f7ebd4", { shine: 0 }), -4.6, 3.8, -7.8, 0.04);
-    A.box(5.8, 4.8, 3.4, worldMat("#1e7e8c", { shine: 0 }), 1.4, 3.6, -8.2, 0.04);
-    A.box(5.0, 5.0, 3.4, worldMat("#3962a8", { shine: 0 }), 6.9, 3.7, -7.8, 0.04);
-    // Terracotta roofs & bright arches
-    A.box(6.0, 0.45, 3.8, worldMat("#c44a36", { shine: 0 }), -4.6, 6.5, -7.8, 0.04);
-    A.box(6.2, 0.45, 3.8, worldMat("#d48f2e", { shine: 0 }), 1.4, 6.1, -8.2, 0.04);
+    A.box(18, 0.30, 8.5, mDeck, 0, 1.1, 3.8, 0.02);
+    for (let x = -8; x <= 8; x += 2.6) for (const z of [0.1, 7.5]) A.cyl(0.22, 2.6, mDarkWood, x, -0.35, z, [0, 0, 0], 10);
+    // Wooden cargo crane beam on dock right
+    A.cyl(0.16, 4.6, mDarkWood, 5.2, 3.4, 1.8, [0, 0, 0], 10);
+    A.box(2.8, 0.16, 0.18, mTimber, 4.1, 5.2, 1.8, 0.02, [0, 0, 0.28]);
     G.add(A.done(true));
 
-    // Awnings + palms + signs
-    const awC = makeStripedAwning(4.8, 1.5, "#158a99", "#fff7e2"); awC.position.set(-4.6, 3.1, -5.6); G.add(awC);
-    const awD = makeStripedAwning(4.6, 1.4, "#d93a30", "#fff7e2"); awD.position.set(1.4, 3.0, -6.0); G.add(awD);
-    for (const [px, pz, ph, sd] of [[-7.2, -3.5, 6.2, 11], [6.6, -3.2, 5.8, 12], [-1.8, -4.6, 6.6, 13], [4.2, -4.8, 5.5, 14]] as const) {
+    // Detailed colonial colonnade warehouses (NO flat boxes! Balanced cream/teal/blue vs orange!)
+    const w1 = colonialWarehouse({
+      w: 5.8, h: 5.2, d: 3.4, wallCol: "#f5e8cf", roofCol: "#b84532", shutterCol: "#1a6884",
+      awningA: "#158a99", awningB: "#fff7e2",
+    });
+    w1.position.set(-4.8, 1.0, -7.8); G.add(w1);
+    const w2 = colonialWarehouse({
+      w: 6.0, h: 4.9, d: 3.4, wallCol: "#238a9c", roofCol: "#b84e34", shutterCol: "#1f4273",
+      awningA: "#235ea8", awningB: "#fff7e2", sign: "CALCUTTA DOCK",
+    });
+    w2.position.set(1.4, 1.0, -8.2); G.add(w2);
+    const w3 = colonialWarehouse({
+      w: 5.2, h: 5.1, d: 3.4, wallCol: "#3d6cb8", roofCol: "#c96e2c", shutterCol: "#1f6e78",
+      awningA: "#e09a24", awningB: "#fff7e2",
+    });
+    w3.position.set(7.2, 1.0, -7.8); G.add(w3);
+
+    G.add(buntingLine([-6.8, 5.2, -3.5], [6.8, 5.3, -3.2], 0.65));
+    G.add(cloudBank(-6, 12, -26, 1.5, "#fffcf5"), cloudBank(6, 13.5, -28, 1.6, "#fff6eb"));
+    for (const [px, pz, ph, sd] of [[-7.2, -3.5, 6.2, 11], [6.6, -3.2, 5.8, 12], [-2.0, -4.6, 6.6, 13], [4.2, -4.8, 5.5, 14]] as const) {
       const p = palmTree(ph, sd); p.position.set(px, 0, pz); G.add(p);
     }
-    const cSign = signBoard("CALCUTTA DOCK", { w: 3.1, h: 0.68, bg: "#0f5a6b", border: "#ffd452" });
-    cSign.position.set(1.4, 4.75, -6.42); G.add(cSign);
 
     calShip.sides.forEach((m) => { m.castShadow = false; });
     calShip.g.position.set(-0.4, -0.05, -2.1);
@@ -385,45 +445,44 @@ export function buildAllSets(root: THREE.Group): IceSets {
     inkOutline(calShip.g, { width: 0.02, min: 3.0, max: 6.5 });
     G.add(calShip.g);
 
-    // Big cargo hatch frame on deck (hinged lid at back edge!)
+    // Big cargo hatch frame on deck (hinged lid folds FLAT back so NEVER blocks sign -> D7 FIXED!)
     const hatchFrame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.34, 2.2), mDarkWood);
-    hatchFrame.position.set(1.1, 1.42, -1.6); G.add(hatchFrame);
-    calHatchLid.position.set(1.1, 1.59, -2.7); // pivot at back edge
+    hatchFrame.position.set(1.0, 1.42, -1.4); G.add(hatchFrame);
+    calHatchLid.position.set(1.0, 1.59, -2.5);
     const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 2.2), mTimber);
     lidMesh.position.set(0, 0.07, 1.1); lidMesh.castShadow = true; lidMesh.receiveShadow = true;
     calHatchLid.add(lidMesh);
     G.add(calHatchLid);
 
-    // Stacked gleaming crystal pond ice mound rising out of the hatch!
+    // Gleaming 6-block pond ice pyramid rising proudly ABOVE ship rail (D7 FIXED!)
     for (const [ix, iy, iz, w, h, d, sd] of [
-      [-0.65, 0, 0.0, 0.72, 0.62, 0.62, 31],
-      [0.05, 0, 0.0, 0.72, 0.64, 0.64, 32],
-      [0.72, 0, 0.0, 0.70, 0.60, 0.60, 33],
-      [-0.32, 0.62, -0.08, 0.68, 0.56, 0.60, 34],
-      [0.36, 0.62, -0.05, 0.68, 0.56, 0.60, 35],
-      [0.02, 1.18, -0.06, 0.62, 0.50, 0.56, 36],
+      [-0.72, 0, 0.0, 0.72, 0.64, 0.62, 31],
+      [0.0, 0, 0.0, 0.72, 0.66, 0.64, 32],
+      [0.72, 0, 0.0, 0.70, 0.62, 0.60, 33],
+      [-0.36, 0.64, -0.05, 0.68, 0.58, 0.60, 34],
+      [0.36, 0.64, -0.05, 0.68, 0.58, 0.60, 35],
+      [0.0, 1.22, -0.04, 0.64, 0.52, 0.56, 36],
     ] as const) {
-      const b = iceBlock(w, h, d, sd, 0.24); b.position.set(ix, iy + h / 2, iz); calIceStack.add(b);
+      const b = iceBlock(w, h, d, sd, 0.28); b.position.set(ix, iy + h / 2, iz); calIceStack.add(b);
     }
-    const tonsSign = signBoard("100 TONS", { w: 1.85, h: 0.52, bg: "#0d5b85", border: "#9ef4ff" });
-    tonsSign.position.set(0.02, 2.02, 0.35); calIceStack.add(tonsSign);
-    calIceStack.position.set(1.1, 1.25, -1.6); G.add(calIceStack);
+    const tonsSign = signBoard("100 TONS", { w: 1.85, h: 0.50, bg: "#0d5b85", border: "#9ef4ff" });
+    tonsSign.position.set(0.0, 2.08, 0.28); calIceStack.add(tonsSign);
+    calIceStack.position.set(1.0, 1.55, -1.25); G.add(calIceStack);
 
-    // Stylized crystalline frost burst ring + sharp shards (S14 BIG EXAGGERATION — zero white spheres!)
-    calFrostBurst.position.set(1.1, 2.05, -1.5);
+    // Stylized crystalline frost burst ring + sharp shards (S14 BIG EXAGGERATION)
+    calFrostBurst.position.set(1.0, 2.45, -1.15);
     const mShard = new THREE.MeshBasicMaterial({ color: "#b6f6ff", toneMapped: false, transparent: true, opacity: 0.9 });
     for (let i = 0; i < 16; i++) {
       const ang = (i / 16) * Math.PI * 2;
       const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), mShard);
-      sh.scale.set(0.55, 2.1, 0.55);
-      sh.position.set(Math.cos(ang) * 1.4, Math.sin(ang) * 0.95 + 0.3, Math.sin(ang * 2) * 0.4);
+      sh.scale.set(0.55, 2.2, 0.55);
+      sh.position.set(Math.cos(ang) * 1.45, Math.sin(ang) * 1.0 + 0.3, Math.sin(ang * 2) * 0.4);
       sh.rotation.z = ang - Math.PI / 2;
       calFrostBurst.add(sh);
     }
     calFrostBurst.visible = false; G.add(calFrostBurst);
 
-    // Soft translucent steam ribbons (NOT opaque puffs!)
-    calSteam.position.set(1.1, 1.65, -1.4);
+    calSteam.position.set(1.0, 1.85, -1.2);
     for (let i = 0; i < 6; i++) {
       const rib = new THREE.Mesh(
         new THREE.PlaneGeometry(0.85, 0.85),
@@ -434,11 +493,12 @@ export function buildAllSets(root: THREE.Group): IceSets {
     }
     G.add(calSteam);
 
-    // Dock props: empty buckets & crates framing foreground
-    for (const [bx, bz] of [[-1.6, 2.1], [2.4, 2.4], [0.6, 3.1]]) {
+    // Clearly visible foreground empty wooden buckets & crates! (D7 FIXED!)
+    for (const [bx, bz] of [[-0.55, 1.85], [0.45, 2.05], [1.95, 2.25]]) {
       const bk = woodenBucket(); bk.position.set(bx, 1.25, bz); G.add(bk);
     }
-    const dc = woodenCrate(0.85, 0.72, 0.82, "#c68942"); dc.position.set(-2.9, 1.25, 2.5); G.add(dc);
+    const dc = woodenCrate(0.85, 0.72, 0.82, "#2f6b9a"); dc.position.set(-2.9, 1.25, 2.4); G.add(dc);
+    const db = deckBarrel(0.88, "#be7e3a"); db.position.set(2.9, 1.25, 2.1); G.add(db);
     addGull(G, [0, 7.6, -3], 7.0, 0.55, 1.0);
     addGull(G, [3.5, 6.8, -5], 5.5, 0.68, 3.4);
   }
@@ -446,105 +506,114 @@ export function buildAllSets(root: THREE.Group): IceSets {
   // ==================== 8. CUTAWAY X-RAY HOLD (x = 1400) ====================
   const xrayHeatArrows: THREE.Group[] = [];
   const xrayBubbles: THREE.Mesh[] = [];
-  const xraySingleCube = iceBlock(0.75, 0.72, 0.72, 50, 0.2);
+  const xraySingleCube = iceBlock(0.75, 0.72, 0.72, 50, 0.22);
   {
     const G = mk("xray"), A = new Builder();
-    // Clean royal-slate blueprint floor & back curved wall (high contrast!)
-    const mBack = worldMat("#1e4386", { shine: 0.02 });
-    const mFloor = worldMat("#254e96", { shine: 0.04 });
-    A.box(16, 0.2, 10, mFloor, 0, -0.1, 0, 0);
-    A.box(16, 9, 0.3, mBack, 0, 4.4, -3.5, 0);
-    // Double wooden walls cross-section! (Outer left hull -> 18 IN SAWDUST -> Inner plank wall -> Ice blocks)
+    // Crisp technical blueprint drafting backdrop with frame ribs (D8 FIXED — zero flat blank wall!)
+    const mBack = worldMat("#ffffff", { shine: 0.02, map: blueprintTex() });
+    const mFloor = worldMat("#1e4386", { shine: 0.04 });
+    A.box(18, 0.2, 11, mFloor, 0, -0.1, 0, 0);
+    A.box(18, 10, 0.3, mBack, 0, 4.9, -3.5, 0);
+    // Double wooden walls cross-section + cutaway structural hull beams top & bottom
+    A.box(6.0, 0.34, 2.4, mDarkWood, -0.1, 3.92, -0.5, 0.02);
+    A.box(6.0, 0.34, 2.4, mDarkWood, -0.1, -0.02, -0.5, 0.02);
     A.box(0.32, 3.8, 2.2, paintedWood({ base: "#7d4d27", width: 0.24, len: 0 }), -1.9, 1.9, -0.5, 0.02);
     A.box(0.28, 3.8, 2.2, paintedWood({ base: "#be8c52", width: 0.22, len: 0 }), -0.35, 1.9, -0.5, 0.02);
-    // Golden sawdust insulation wall filling exact 18-inch gap!
-    A.box(1.24, 3.7, 2.05, worldMat("#e4b358", { shine: 0 }), -1.12, 1.85, -0.52, 0.02);
+    // Fibrous golden sawdust texture filling exact 18-inch gap! (D8 FIXED!)
+    A.box(1.24, 3.7, 2.05, worldMat("#ffffff", { shine: 0, map: sawdustRichTex([1, 3]) }), -1.12, 1.85, -0.52, 0.02);
     // Blazing sun disc outside left
     const sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.95, 32),
+      new THREE.CircleGeometry(0.9, 32),
       new THREE.MeshBasicMaterial({ color: "#ffbd42", toneMapped: false })
     );
-    sunDisc.position.set(-4.35, 2.85, -0.6); G.add(sunDisc);
+    sunDisc.position.set(-3.85, 2.85, -0.6); G.add(sunDisc);
     G.add(A.done(true));
 
-    // Tightly stacked crystal ice masonry wall on right (ZERO exposed gaps!)
+    // Tightly stacked crystal ice masonry wall on right
     for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-      const b = iceBlock(0.82, 0.78, 0.9, 60 + row * 3 + col, 0.26);
-      b.position.set(0.28 + col * 0.825, 0.39 + row * 0.785, -0.52);
+      const b = iceBlock(0.78, 0.76, 0.9, 60 + row * 3 + col, 0.28);
+      b.position.set(0.26 + col * 0.785, 0.38 + row * 0.765, -0.52);
       G.add(b);
     }
-    // Millions of trapped cyan STILL AIR pockets inside the sawdust cross-section!
-    const mAir = new THREE.MeshBasicMaterial({ color: "#76efff", toneMapped: false, transparent: true, opacity: 0.85 });
-    const gAir = new THREE.SphereGeometry(0.085, 12, 10);
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 4; c++) {
-      const bb = new THREE.Mesh(gAir, mAir);
-      bb.position.set(-1.60 + c * 0.31 + ((r % 2) * 0.12), 0.32 + r * 0.42, 0.54);
-      G.add(bb); xrayBubbles.push(bb);
+    // 3D curled wood-shaving chips sticking visibly on cross-section face!
+    const chipM = worldMat("#f7d88b", { shine: 0 });
+    const chipG = new THREE.BoxGeometry(0.18, 0.045, 0.06);
+    for (let i = 0; i < 24; i++) {
+      const cm = new THREE.Mesh(chipG, chipM);
+      cm.position.set(-1.62 + ((i * 0.29) % 1.0), 0.35 + ((i * 0.43) % 3.2), 0.52);
+      cm.rotation.z = (i * 1.1) % Math.PI;
+      G.add(cm);
     }
-    // Red-orange heat arrows coming from left sun -> hitting outer hull!
+    // Glowing rimmed cyan translucent STILL AIR pockets!
+    const mAir = new THREE.MeshBasicMaterial({ color: "#76f2ff", toneMapped: false, transparent: true, opacity: 0.78 });
+    const mRing = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, transparent: true, opacity: 0.55 });
+    const gAir = new THREE.SphereGeometry(0.088, 12, 10);
+    const gRim = new THREE.TorusGeometry(0.092, 0.015, 6, 16);
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) {
+      const bb = new THREE.Mesh(gAir, mAir);
+      const bx = -1.58 + c * 0.30 + ((r % 2) * 0.11), by = 0.42 + r * 0.48;
+      bb.position.set(bx, by, 0.56);
+      const rg = new THREE.Mesh(gRim, mRing); rg.position.set(bx, by, 0.565);
+      G.add(bb, rg); xrayBubbles.push(bb);
+    }
+    // Red-orange heat arrows coming from sun -> stopping at sawdust wall
     for (let i = 0; i < 4; i++) {
-      const ar = thermalArrow("#ff5c2e", 1.15);
-      ar.position.set(-3.7, 0.85 + i * 0.75, 0.1);
+      const ar = thermalArrow("#ff5c2e", 1.1);
+      ar.position.set(-3.55, 0.85 + i * 0.75, 0.1);
       G.add(ar); xrayHeatArrows.push(ar);
     }
-    // Comparison single exposed cube top-right (S16)
-    xraySingleCube.position.set(3.45, 2.65, -0.4); G.add(xraySingleCube);
-    // Labels & thermometer insert (all emissive!)
+    // Comparison single exposed cube top-right
+    xraySingleCube.position.set(2.95, 2.75, -0.4); G.add(xraySingleCube);
+    // All labels pulled neatly inside margins & clear of wall clipping! (D8 FIXED!)
     const l1 = signBoard("18 IN SAWDUST", { w: 2.0, h: 0.46, bg: "#7a4f16", border: "#ffd766" });
-    l1.position.set(-1.12, 4.18, -0.2); G.add(l1);
-    const l2 = signBoard("STILL AIR", { w: 1.55, h: 0.42, bg: "#0d5b82", border: "#7ef2ff" });
-    l2.position.set(-1.12, 1.9, 0.68); G.add(l2);
-    const l3 = signBoard("TIGHT ICE WALL", { w: 2.1, h: 0.46, bg: "#0e5c8a", border: "#9cf4ff" });
-    l3.position.set(1.12, 3.08, -0.1); G.add(l3);
-    const therm = thermometerCard(1.75);
-    therm.position.set(3.25, 1.15, -0.15); G.add(therm);
+    l1.position.set(-1.12, 4.42, 0.25); G.add(l1);
+    const l2 = signBoard("STILL AIR", { w: 1.5, h: 0.40, bg: "#0d5b82", border: "#7ef2ff" });
+    l2.position.set(-1.12, 1.95, 0.76); G.add(l2);
+    const l3 = signBoard("TIGHT ICE WALL", { w: 2.05, h: 0.44, bg: "#0e5c8a", border: "#9cf4ff" });
+    l3.position.set(1.05, 3.05, 0.18); G.add(l3);
+    const therm = thermometerCard(1.65);
+    therm.position.set(2.95, 1.15, 0.15); G.add(therm);
   }
 
   return {
     groups, seaShip, seaMap, calShip, calHatchLid, calIceStack, calFrostBurst, calSteam,
-    demoCube, demoPuddle, paperInsert, prisonCube, prisonPuddle, prisonLantern,
+    demoCube, demoPuddle, paperInsert, prisonCube, prisonPuddle, prisonLantern, prisonLantern2,
     holdLantern, holdSawdustFill, xrayHeatArrows, xrayBubbles, xraySingleCube, gulls,
     update: (F, place, t, sun, sunCol, cam, anim) => {
-      // Show only active place + clean sea visibility
       (Object.keys(groups) as PlaceKey[]).forEach((k) => { groups[k].visible = k === place; });
-      // Animate gulls
       for (const s of gulls) {
         const a = t * s.spd + s.ph;
         s.g.position.set(s.base.x + Math.cos(a) * s.rad, s.base.y + Math.sin(a * 1.6) * 0.4, s.base.z + Math.sin(a) * s.rad * 0.6);
         s.g.rotation.y = -a + Math.PI / 2;
         s.update(t, s.ph);
       }
-      // Subtle ±4% lantern flame flicker ONLY (known_errors.md)
       const flk = 0.96 + 0.04 * Math.sin(t * 9.3);
-      prisonLantern.light(flk);
+      prisonLantern.light(1.25 * flk);
+      prisonLantern2.light(1.15 * flk);
       holdLantern.light(flk);
-      // Demo melting block (S03)
       const mS = Math.max(0.18, 1 - 0.78 * anim.meltK);
-      demoCube.scale.set(1, mS, 1); demoCube.position.y = 0.58 + 0.525 * mS;
+      demoCube.scale.set(1, mS, 1); demoCube.position.y = 0.58 + 0.51 * mS;
       demoPuddle.scale.setScalar(0.18 + 0.95 * anim.meltK);
-      // Prison cube tiny drip
       const pm = 0.85 - 0.25 * Math.sin(t * 0.4);
       prisonCube.scale.setScalar(pm); prisonCube.position.y = 0.34 + 0.21 * pm;
-      // Newspaper spin (S02)
       paperInsert.visible = place === "street";
-      paperInsert.rotation.y = Math.sin(t * 1.8) * 0.14 + (1 - anim.paperSpin) * 1.8;
-      paperInsert.position.y = 1.62 + Math.sin(t * 2.4) * 0.04;
-      // Hold sawdust rising fill (S07)
+      paperInsert.rotation.y = Math.sin(t * 1.8) * 0.14 + (1 - anim.paperSpin) * 1.6;
+      paperInsert.position.y = 1.48 + Math.sin(t * 2.4) * 0.03;
       const sf = Math.max(0.08, anim.sawFill);
       holdSawdustFill.scale.set(1, sf, 1); holdSawdustFill.position.y = 0.02 + 0.925 * sf;
-      // Ocean ships update (living sails/flags!)
       if (place === "equator") {
         seaShip.g.rotation.set(Math.sin(t * 1.2) * 0.032, 0, Math.sin(t * 0.95 + 0.6) * 0.04, "YXZ");
         seaShip.g.position.y = Math.sin(t * 1.1) * 0.16 - 0.04;
         seaShip.update(t, sun, sunCol, cam);
         seaMap.visible = anim.mapShow > 0.05;
-        seaMap.scale.setScalar(0.85 + 0.15 * anim.mapShow);
+        seaMap.scale.setScalar(0.88 + 0.08 * anim.mapShow);
       }
       if (place === "calcutta") {
         calShip.g.rotation.set(Math.sin(t * 0.9) * 0.012, 0, Math.sin(t * 0.8) * 0.014, "YXZ");
         calShip.update(t, sun, sunCol, cam);
-        calHatchLid.rotation.x = -anim.hatchOpen * 1.88;
-        calIceStack.position.y = 0.62 + 0.65 * anim.hatchOpen;
+        // Lid folds flat back (-2.95 rad) so it NEVER blocks CALCUTTA DOCK sign (D7 FIXED!)
+        calHatchLid.rotation.x = -anim.hatchOpen * 2.95;
+        calIceStack.position.y = 1.05 + 0.72 * anim.hatchOpen;
         calFrostBurst.visible = anim.frostK > 0.02;
         calFrostBurst.scale.setScalar(0.45 + 1.15 * anim.frostK);
         calFrostBurst.rotation.z = F * 0.04;
@@ -557,11 +626,10 @@ export function buildAllSets(root: THREE.Group): IceSets {
       if (place === "xray") {
         xrayHeatArrows.forEach((ar, i) => {
           const cyc = (t * 0.65 + i * 0.23) % 1;
-          ar.position.x = -3.75 + Math.sin(cyc * Math.PI) * 1.35;
+          ar.position.x = -3.65 + Math.sin(cyc * Math.PI) * 1.15;
         });
         xrayBubbles.forEach((bb, i) => {
-          const s = 0.88 + 0.18 * Math.sin(t * 2.6 + i * 0.9);
-          bb.scale.setScalar(s);
+          bb.scale.setScalar(0.88 + 0.18 * Math.sin(t * 2.6 + i * 0.9));
         });
         xraySingleCube.rotation.y = t * 0.55;
       }
