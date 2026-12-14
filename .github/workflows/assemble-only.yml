@@ -46,24 +46,37 @@ jobs:
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,pix_fmt,r_frame_rate,time_base,nb_frames,width,height dl_shards/cap_00.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,pix_fmt,r_frame_rate,time_base,nb_frames,width,height dl_shards/cap_01.mp4
 
-          # Build frame-exact FFmpeg filter_complex concat across all 20 decoded streams (immune to container time_base differences!)
-          INPUTS_CAP=()
-          INPUTS_NOCAP=()
-          FILTER=""
-          CAT=""
-          for i in $(seq -w 0 19); do
-            IDX=$((10#$i))
-            INPUTS_CAP+=(-i "dl_shards/cap_${i}.mp4")
-            INPUTS_NOCAP+=(-i "dl_shards/nocap_${i}.mp4")
-            FILTER+="[${IDX}:v]setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p[v${IDX}];"
-            CAT+="[v${IDX}]"
-          done
-          FILTER+="${CAT}concat=n=20:v=1:a=0[vout]"
+          # Normalize shard 0 to match shards 1..19 x264 SPS/PPS/timebase, then convert all 20 to MPEG-TS Annex-B (1 decoder at a time = blazing fast!)
+          mkdir -p /tmp/ts_cap /tmp/ts_nocap
+          ffmpeg -y -v error -i dl_shards/cap_00.mp4 -c:v libx264 -crf 16 -preset fast -pix_fmt yuv420p -r 30 -video_track_timescale 15360 -an /tmp/cap_00_norm.mp4
+          ffmpeg -y -v error -i dl_shards/nocap_00.mp4 -c:v libx264 -crf 16 -preset fast -pix_fmt yuv420p -r 30 -video_track_timescale 15360 -an /tmp/nocap_00_norm.mp4
 
-          ffmpeg -y -v error "${INPUTS_CAP[@]}" -filter_complex "$FILTER" -map "[vout]" \
-            -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 -an /tmp/ice_ship_cap_silent.mp4
-          ffmpeg -y -v error "${INPUTS_NOCAP[@]}" -filter_complex "$FILTER" -map "[vout]" \
-            -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 -an /tmp/ice_ship_nocap.mp4
+          > /tmp/cat_cap.txt
+          > /tmp/cat_nocap.txt
+          for i in $(seq -w 0 19); do
+            if [ "$i" = "00" ]; then
+              SRC_C="/tmp/cap_00_norm.mp4"
+              SRC_N="/tmp/nocap_00_norm.mp4"
+            else
+              SRC_C="dl_shards/cap_${i}.mp4"
+              SRC_N="dl_shards/nocap_${i}.mp4"
+            fi
+            ffmpeg -y -v error -i "$SRC_C" -c:v copy -bsf:v h264_mp4toannexb -f mpegts "/tmp/ts_cap/s_${i}.ts"
+            ffmpeg -y -v error -i "$SRC_N" -c:v copy -bsf:v h264_mp4toannexb -f mpegts "/tmp/ts_nocap/s_${i}.ts"
+            echo "file '/tmp/ts_cap/s_${i}.ts'" >> /tmp/cat_cap.txt
+            echo "file '/tmp/ts_nocap/s_${i}.ts'" >> /tmp/cat_nocap.txt
+          done
+
+          # Fast concat into raw MP4 + single clean encode pass (only 1 decoder, exact CFR 30 fps, uniform PTS/GOP!)
+          ffmpeg -y -v error -f concat -safe 0 -i /tmp/cat_cap.txt -c copy /tmp/raw_joined_cap.mp4
+          ffmpeg -y -v error -f concat -safe 0 -i /tmp/cat_nocap.txt -c copy /tmp/raw_joined_nocap.mp4
+          echo "RAW JOINED cap frames: $(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 /tmp/raw_joined_cap.mp4)"
+          echo "RAW JOINED nocap frames: $(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 /tmp/raw_joined_nocap.mp4)"
+
+          ffmpeg -y -v error -fflags +genpts -i /tmp/raw_joined_cap.mp4 -vf "setpts=N/(30*TB),setsar=1" \
+            -c:v libx264 -crf 16 -preset fast -pix_fmt yuv420p -r 30 -an /tmp/ice_ship_cap_silent.mp4
+          ffmpeg -y -v error -fflags +genpts -i /tmp/raw_joined_nocap.mp4 -vf "setpts=N/(30*TB),setsar=1" \
+            -c:v libx264 -crf 16 -preset fast -pix_fmt yuv420p -r 30 -an /tmp/ice_ship_nocap.mp4
 
           NB_CAP=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 /tmp/ice_ship_cap_silent.mp4)
           NB_NOCAP=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 /tmp/ice_ship_nocap.mp4)
@@ -97,7 +110,7 @@ jobs:
           set -e
           echo "FLAW_SCAN_EXIT=$FLAW_RC" | tee -a final_out/qa_final/summary.txt
 
-          # 5. Extract 18 full-res 1080x1920 PNGs directly from encoded final MP4 + contact sheet + exag strip + loop strip
+          # 5. Extract ALL needed frames in ONE single FFmpeg decode pass (10x faster!)
           python3 - <<'PY'
           import os, subprocess
           from PIL import Image, ImageDraw
@@ -105,6 +118,8 @@ jobs:
 
           mp4 = "final_out/ice_ship_en_1080.mp4"
           out_dir = "final_out/qa_final/mp4_frames"
+          tmp_all = "/tmp/all_grab"
+          os.makedirs(tmp_all, exist_ok=True)
           spots = [
               ("01_f0", 0), ("02_f38", 38), ("03_f160", 160), ("04_f230", 230),
               ("05_f320", 320), ("06_f440", 440), ("07_f515", 515), ("08_f735", 735),
@@ -112,17 +127,23 @@ jobs:
               ("13_f1265", 1265), ("14_f1360", 1360), ("15_f1580", 1580), ("16_f1745", 1745),
               ("17_f1865", 1865), ("18_f1919", 1919),
           ]
-          def grab(fr, dest):
-              subprocess.run([
-                  "ffmpeg", "-y", "-v", "error", "-i", mp4,
-                  "-vf", f"select=eq(n\\,{fr})", "-vframes", "1", dest
-              ], check=True)
+          exag_frames = list(range(1235, 1251, 2))
+          loop_frames = list(range(1908, 1920)) + list(range(0, 6))
+          needed = sorted(set([fr for _, fr in spots] + exag_frames + loop_frames))
+          expr = "+".join([f"eq(n\\,{fr})" for fr in needed])
+          subprocess.run([
+              "ffmpeg", "-y", "-v", "error", "-i", mp4,
+              "-vf", f"select='{expr}'", "-vsync", "0", f"{tmp_all}/img_%04d.png"
+          ], check=True)
+          frame_map = {fr: f"{tmp_all}/img_{i+1:04d}.png" for i, fr in enumerate(needed)}
 
           tiles = []
           for name, fr in spots:
-              p = os.path.join(out_dir, f"{name}.png")
-              grab(fr, p)
-              im = Image.open(p).convert("RGB").resize((270, 480), Image.LANCZOS)
+              src_p = frame_map[fr]
+              dst_p = os.path.join(out_dir, f"{name}.png")
+              raw = Image.open(src_p).convert("RGB")
+              raw.save(dst_p)
+              im = raw.resize((270, 480), Image.LANCZOS)
               dr = ImageDraw.Draw(im)
               dr.rectangle([0, 0, 270, 24], fill=(15, 18, 28))
               dr.text((6, 5), f"{name} (f={fr})", fill=(255, 240, 180))
@@ -134,26 +155,22 @@ jobs:
               sheet.paste(im, ((i % cols) * 270, (i // cols) * 480))
           sheet.save("final_out/qa_final/mp4_contact_sheet.jpg", quality=92)
 
-          # Exaggeration strip (S14 frost burst f1235..1249 step 2 => 8 frames)
-          exag_frames = list(range(1235, 1251, 2))
+          # Exaggeration strip
           exag_imgs = []
           for fr in exag_frames:
-              tp = f"/tmp/ex_{fr}.png"; grab(fr, tp)
-              im = Image.open(tp).convert("RGB").resize((240, 427), Image.LANCZOS)
+              im = Image.open(frame_map[fr]).convert("RGB").resize((240, 427), Image.LANCZOS)
               dr = ImageDraw.Draw(im); dr.rectangle([0, 0, 240, 22], fill=(0, 0, 0)); dr.text((6, 4), f"f{fr}", fill=(160, 245, 255))
               exag_imgs.append(im)
           exag_strip = Image.new("RGB", (len(exag_imgs) * 240, 427), (0, 0, 0))
           for i, im in enumerate(exag_imgs): exag_strip.paste(im, (i * 240, 0))
           exag_strip.save("final_out/qa_final/exaggeration_strip.jpg", quality=92)
 
-          # Loop strip (last 12 frames 1908..1919 + first 6 frames 0..5) + pixel diff
-          loop_frames = list(range(1908, 1920)) + list(range(0, 6))
+          # Loop strip + pixel diff
           loop_imgs = []
           f0_arr = None
           fend_arr = None
           for fr in loop_frames:
-              tp = f"/tmp/lp_{fr}.png"; grab(fr, tp)
-              raw = Image.open(tp).convert("RGB")
+              raw = Image.open(frame_map[fr]).convert("RGB")
               if fr == 0: f0_arr = np.asarray(raw, dtype=np.float32)
               if fr == 1919: fend_arr = np.asarray(raw, dtype=np.float32)
               im = raw.resize((135, 240), Image.LANCZOS)
